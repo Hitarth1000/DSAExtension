@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "DSA Thought Process Tutor",
+  "version": "1.0",
+  "description": "Watches how you solve LeetCode problems and coaches your thinking.",
+  "background": {
+    "service_worker": "dist/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://leetcode.com/problems/*"],
+      "js": ["dist/content.js"]
+    }
+  ],
+  "permissions": ["sidePanel"],
+  "action": {},
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}

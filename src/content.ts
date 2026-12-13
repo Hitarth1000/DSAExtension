@@ -1,14 +1,18 @@
 console.log("DSA Tutor content script loaded on:", document.title);
-import type { PageLoadedMessage } from "./messages";
+import type { PageLoadedMessage, CodeSnapShotMessage } from "./messages";
 
-const parts = window.location.pathname.split("/").filter(Boolean);
-console.log(parts);
-const slug = parts[1];
+const getSlugFromPath = (path: string): string | "unknown" => {
+  const parts = path.split("/").filter(Boolean);
+  if (parts.length >= 2) {
+    return parts[1];
+  }
+  return "unknown";
+}
 
 const loaded_message: PageLoadedMessage = {
   type: "PAGE_LOADED",
   title: document.title,
-  slug: slug,
+  slug: getSlugFromPath(window.location.pathname)
 };
 chrome.runtime.sendMessage(loaded_message);
 
@@ -43,11 +47,45 @@ const tryToGetEditorText = (editor_observer?: MutationObserver) => {
       if (editor_observer){
         editor_observer.disconnect();
       }
+      watchCodeChanges(lines_element, text || null);
       return text;
     }
   }
   return null;
 }
+
+const watchCodeChanges = (lines_element: Element | null, initial_text: string | null) => {
+  let timer_id: ReturnType<typeof setTimeout> | undefined;
+  let last_snapshot = initial_text;
+  const code_observer = new MutationObserver(() => {
+    clearTimeout(timer_id);
+    timer_id = setTimeout(() => {
+      const current_text = getTextFromLinesElement(lines_element);
+      const slug = getSlugFromPath(window.location.pathname);
+      if (current_text !== null && current_text !== last_snapshot) {
+        last_snapshot = current_text;
+        const snapshot_message: CodeSnapShotMessage = {
+          type: "CODE_SNAPSHOT",
+          slug: slug,
+          code: current_text,
+          timestamp: Date.now()
+        }
+        chrome.runtime.sendMessage(snapshot_message);
+        console.log(`The lines elements found and are:\n${current_text}`);
+      }
+    }, 1000);
+  });
+  if (lines_element){
+    code_observer.observe(lines_element, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    })
+  }
+  console.log(`code observer is watching for changes in the lines element.`);
+  return code_observer;
+}
+
 
 const text = tryToGetEditorText()
 if (!text) {
@@ -57,6 +95,6 @@ if (!text) {
   });
   editor_observer.observe(document.body, {
     childList: true,
-    subtree: true 
+    subtree: true,
   })
 };

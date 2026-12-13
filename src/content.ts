@@ -47,32 +47,37 @@ const tryToGetEditorText = (editor_observer?: MutationObserver) => {
       if (editor_observer){
         editor_observer.disconnect();
       }
-      watchCodeChanges(lines_element, text || null);
+      watchCodeChanges(lines_element, text);
       return text;
     }
   }
   return null;
 }
 
+const sendSnapshotMessageToBackground = (current_text: string | null, previous_snapshot: string | null) => {
+  const slug = getSlugFromPath(window.location.pathname);
+  if (current_text !== null && current_text !== previous_snapshot) {
+    const snapshot_message: CodeSnapShotMessage = {
+      type: "CODE_SNAPSHOT",
+      slug: slug,
+      code: current_text,
+      timestamp: Date.now()
+    }
+    chrome.runtime.sendMessage(snapshot_message);
+    console.log(`The lines elements found and are:\n${current_text}`);
+    return current_text;
+  }
+  return previous_snapshot;
+}
+
 const watchCodeChanges = (lines_element: Element | null, initial_text: string | null) => {
   let timer_id: ReturnType<typeof setTimeout> | undefined;
-  let last_snapshot = initial_text;
+  let previous_snapshot = sendSnapshotMessageToBackground(initial_text, null);
   const code_observer = new MutationObserver(() => {
     clearTimeout(timer_id);
     timer_id = setTimeout(() => {
       const current_text = getTextFromLinesElement(lines_element);
-      const slug = getSlugFromPath(window.location.pathname);
-      if (current_text !== null && current_text !== last_snapshot) {
-        last_snapshot = current_text;
-        const snapshot_message: CodeSnapShotMessage = {
-          type: "CODE_SNAPSHOT",
-          slug: slug,
-          code: current_text,
-          timestamp: Date.now()
-        }
-        chrome.runtime.sendMessage(snapshot_message);
-        console.log(`The lines elements found and are:\n${current_text}`);
-      }
+      previous_snapshot = sendSnapshotMessageToBackground(current_text, previous_snapshot);
     }, 1000);
   });
   if (lines_element){
@@ -85,6 +90,19 @@ const watchCodeChanges = (lines_element: Element | null, initial_text: string | 
   console.log(`code observer is watching for changes in the lines element.`);
   return code_observer;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 const text = tryToGetEditorText()

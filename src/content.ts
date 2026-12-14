@@ -1,5 +1,5 @@
 console.log("DSA Tutor content script loaded on:", document.title);
-import type { PageLoadedMessage, CodeSnapShotMessage } from "./messages";
+import type { PageLoadedMessage, CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage } from "./messages";
 
 const getSlugFromPath = (path: string): string | "unknown" => {
   const parts = path.split("/").filter(Boolean);
@@ -47,8 +47,7 @@ const tryToGetEditorText = (editor_observer?: MutationObserver) => {
       if (editor_observer){
         editor_observer.disconnect();
       }
-      watchCodeChanges(lines_element, text);
-      return text;
+      return watchCodeChanges(lines_element, text);
     }
   }
   return null;
@@ -73,11 +72,15 @@ const sendSnapshotMessageToBackground = (current_text: string | null, previous_s
 const watchCodeChanges = (lines_element: Element | null, initial_text: string | null) => {
   let timer_id: ReturnType<typeof setTimeout> | undefined;
   let previous_snapshot = sendSnapshotMessageToBackground(initial_text, null);
-  const code_observer = new MutationObserver(() => {
+  const flushPendingSnapshot = () => {
+    clearTimeout(timer_id);
+    const current_text = getTextFromLinesElement(lines_element);
+    previous_snapshot = sendSnapshotMessageToBackground(current_text, previous_snapshot);
+  }
+ const code_observer = new MutationObserver(() => {
     clearTimeout(timer_id);
     timer_id = setTimeout(() => {
-      const current_text = getTextFromLinesElement(lines_element);
-      previous_snapshot = sendSnapshotMessageToBackground(current_text, previous_snapshot);
+      flushPendingSnapshot()
     }, 1000);
   });
   if (lines_element){
@@ -88,28 +91,50 @@ const watchCodeChanges = (lines_element: Element | null, initial_text: string | 
     })
   }
   console.log(`code observer is watching for changes in the lines element.`);
-  return code_observer;
+  
+  return flushPendingSnapshot;
 }
 
 
+const watchRunSubmitClicks = () => {
+  document.addEventListener("click", (event) => {
+    //console.log("Click event detected:", event.currentTarget,event.target);
+    const target_element = event.target;
+    if (target_element instanceof Element) {
+      if(target_element.closest('[data-e2e-locator="console-run-button"]')){
+        flushPendingSnapshot?.();
+        console.log("Run button clicked.");
+        const slug = getSlugFromPath(window.location.pathname);
+        const run_clicked_message: RunClickedMessage = {
+          type: "RUN_CLICKED",
+          slug: slug,
+          timestamp: Date.now()
+        }
+        chrome.runtime.sendMessage(run_clicked_message);
+      }else if(target_element.closest('[data-e2e-locator="console-submit-button"]')){
+        flushPendingSnapshot?.();
+        console.log("Submit button clicked.");
+        const slug = getSlugFromPath(window.location.pathname);
+        const submit_clicked_message: SubmitClickedMessage = {
+          type: "SUBMIT_CLICKED",
+          slug: slug,
+          timestamp: Date.now()
+        }
+        chrome.runtime.sendMessage(submit_clicked_message);
+      }
+    }else{
+      console.log("Click event target is not an Element:", target_element);
+    }
+  });
+}
 
 
-
-
-
-
-
-
-
-
-
-
-
-const text = tryToGetEditorText()
-if (!text) {
+watchRunSubmitClicks();
+let flushPendingSnapshot: (() => void) | null = tryToGetEditorText()
+if (!flushPendingSnapshot) {
   console.log("Editor not found on first try.");
   const editor_observer = new MutationObserver(() => {
-    tryToGetEditorText(editor_observer);
+    flushPendingSnapshot = tryToGetEditorText(editor_observer);
   });
   editor_observer.observe(document.body, {
     childList: true,

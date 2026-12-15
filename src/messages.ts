@@ -7,6 +7,7 @@ export type PageLoadedMessage = {
 export type CodeSnapShotMessage = {
   type: "CODE_SNAPSHOT";
   slug: string;
+  session_id: string;
   code: string;
   timestamp: number;
 };
@@ -14,6 +15,7 @@ export type CodeSnapShotMessage = {
 export type RunClickedMessage = {
   type: "RUN_CLICKED";
   slug: string;
+  session_id: string;
   attempt_id: string,
   timestamp: number;
 };
@@ -21,6 +23,7 @@ export type RunClickedMessage = {
 export type SubmitClickedMessage = {
   type: "SUBMIT_CLICKED";
   slug: string;
+  session_id: string;
   attempt_id: string,
   timestamp: number;
 };
@@ -28,6 +31,7 @@ export type SubmitClickedMessage = {
 export type VerdictDetectedMessage = {
   type: "VERDICT_DETECTED",
   slug: string,
+  session_id: string;
   attempt_id: string,
   source: "RUN" | "SUBMIT",
   verdict: string;

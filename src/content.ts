@@ -54,6 +54,7 @@ const sendSnapshotMessageToBackground = (current_text: string | null, previous_s
     const snapshot_message: CodeSnapShotMessage = {
       type: "CODE_SNAPSHOT",
       slug: slug,
+      session_id: getSessionId(slug),
       code: current_text,
       timestamp: Date.now()
     }
@@ -95,12 +96,14 @@ const watchCodeChanges = (lines_element: Element | null) => {
 const handleRunSubmitAttempt = (source: "RUN" | "SUBMIT") => {
   const slug = getSlugFromPath(window.location.pathname);
   const attempt_id = crypto.randomUUID();
-  startPendingVerdict(source, attempt_id, slug);
+  const attempt_session_id = getSessionId(slug);
+  startPendingVerdict(source, attempt_id, slug, attempt_session_id);
   flushPendingSnapshot?.();
   console.log(`${source} attempt started.`);
   const attempt_message: RunClickedMessage | SubmitClickedMessage = {
     type: source === "RUN" ? "RUN_CLICKED" : "SUBMIT_CLICKED",
     slug: slug,
+    session_id: attempt_session_id,
     attempt_id: attempt_id,
     timestamp: Date.now(),
   };
@@ -137,11 +140,13 @@ const clearPendingVerdict = () => {
   pending_verdict_source = null;
   pending_attempt_id = null;
   pending_slug = null;
+  pending_session_id = null;
 };
 
-const startPendingVerdict = (source: "RUN" | "SUBMIT" | null, attempt_id: string | null , slug: string | null) => {
+const startPendingVerdict = (source: "RUN" | "SUBMIT" | null, attempt_id: string | null , slug: string | null, attempt_session_id : string | null) => {
   pending_verdict_source = source
   pending_attempt_id = attempt_id;
+  pending_session_id = attempt_session_id;
   pending_slug = slug;
   baseline_elements = getVerdictCandidates(pending_verdict_source)
   disappeared_elements = []
@@ -179,7 +184,7 @@ const getVerdictText = (verdict_element: Element) => {
 };
 
 const checkPendingVerdict = () => {
-  if(pending_verdict_source === null || pending_attempt_id === null || pending_slug !== getSlugFromPath(window.location.pathname)){
+  if(pending_verdict_source === null || pending_attempt_id === null || pending_slug !== getSlugFromPath(window.location.pathname) || pending_session_id !== session_id){
     clearPendingVerdict();
     return;
   }
@@ -201,8 +206,9 @@ const checkPendingVerdict = () => {
     
     const verdict_detected_message: VerdictDetectedMessage = {
       type: "VERDICT_DETECTED",
-      attempt_id: pending_attempt_id,
       slug: pending_slug,
+      session_id: pending_session_id,
+      attempt_id: pending_attempt_id,
       source: pending_verdict_source,
       verdict: getVerdictText(final_verdict_element),
       timestamp: Date.now()
@@ -211,6 +217,14 @@ const checkPendingVerdict = () => {
     clearPendingVerdict();
   }
 } 
+
+const getSessionId = (slug: string) => {
+  if (slug !== session_slug) {
+    session_id = crypto.randomUUID();
+    session_slug = slug;
+  }
+  return session_id;
+};
 
 const verdict_observer = new MutationObserver(() => {
   checkPendingVerdict()
@@ -225,9 +239,11 @@ let flushPendingSnapshot: (() => void) | null = tryToGetEditorText()
 let pending_verdict_source: "RUN" | "SUBMIT" | null = null;
 let pending_attempt_id: string | null = null;
 let pending_slug: string | null = null;
+let pending_session_id: string | null = null;
 let baseline_elements : Element[] = []
 let disappeared_elements : Element[] = []
-
+let session_id: string = crypto.randomUUID();
+let session_slug: string | null = null
 if (!flushPendingSnapshot) {
   console.log("Editor not found on first try.");
   const editor_observer = new MutationObserver(() => {

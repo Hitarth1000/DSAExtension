@@ -1,5 +1,5 @@
 console.log("DSA Tutor content script loaded on:", document.title);
-import type { PageLoadedMessage, CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage } from "./messages";
+import type { PageLoadedMessage, CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage } from "./messages";
 
 const getSlugFromPath = (path: string): string | "unknown" => {
   const parts = path.split("/").filter(Boolean);
@@ -16,9 +16,6 @@ const loaded_message: PageLoadedMessage = {
 };
 chrome.runtime.sendMessage(loaded_message);
 
-const searchForEditor = () => {
-  return document.querySelector(".monaco-editor")
-};
 const searchForLinesElement = (editor: Element | null) => {
   if (editor) {
     let lines_element = editor.querySelector(".view-lines");
@@ -37,17 +34,15 @@ const getTextFromLinesElement = (lines_element: Element | null) => {
   return null;
 }
 const tryToGetEditorText = (editor_observer?: MutationObserver) => {
-  let editor = searchForEditor();
+  let editor = document.querySelector(".monaco-editor")
   if (editor) {
     const lines_element = searchForLinesElement(editor);
     const trimmed_text_content = lines_element?.textContent?.trim();
     if (trimmed_text_content !== undefined && trimmed_text_content !== "") {
-      const text = getTextFromLinesElement(lines_element);
-      console.log(`The lines elements found and are:\n${text}`);
       if (editor_observer){
         editor_observer.disconnect();
       }
-      return watchCodeChanges(lines_element, text);
+      return watchCodeChanges(lines_element);
     }
   }
   return null;
@@ -69,9 +64,9 @@ const sendSnapshotMessageToBackground = (current_text: string | null, previous_s
   return previous_snapshot;
 }
 
-const watchCodeChanges = (lines_element: Element | null, initial_text: string | null) => {
+const watchCodeChanges = (lines_element: Element | null) => {
   let timer_id: ReturnType<typeof setTimeout> | undefined;
-  let previous_snapshot = sendSnapshotMessageToBackground(initial_text, null);
+  let previous_snapshot: string | null = null;
   const flushPendingSnapshot = () => {
     clearTimeout(timer_id);
     const current_text = getTextFromLinesElement(lines_element);
@@ -90,8 +85,10 @@ const watchCodeChanges = (lines_element: Element | null, initial_text: string | 
       characterData: true
     })
   }
+  timer_id = setTimeout(() => {
+    flushPendingSnapshot();
+  }, 500);
   console.log(`code observer is watching for changes in the lines element.`);
-  
   return flushPendingSnapshot;
 }
 
@@ -102,22 +99,28 @@ const watchRunSubmitClicks = () => {
     const target_element = event.target;
     if (target_element instanceof Element) {
       if(target_element.closest('[data-e2e-locator="console-run-button"]')){
+        const slug = getSlugFromPath(window.location.pathname)
+        const attempt_id = crypto.randomUUID();
+        startPendingVerdict("RUN", attempt_id, slug)
         flushPendingSnapshot?.();
         console.log("Run button clicked.");
-        const slug = getSlugFromPath(window.location.pathname);
         const run_clicked_message: RunClickedMessage = {
           type: "RUN_CLICKED",
           slug: slug,
+          attempt_id: attempt_id,
           timestamp: Date.now()
         }
         chrome.runtime.sendMessage(run_clicked_message);
       }else if(target_element.closest('[data-e2e-locator="console-submit-button"]')){
+        const slug = getSlugFromPath(window.location.pathname)
+        const attempt_id = crypto.randomUUID();
+        startPendingVerdict("SUBMIT", attempt_id, slug)
         flushPendingSnapshot?.();
         console.log("Submit button clicked.");
-        const slug = getSlugFromPath(window.location.pathname);
         const submit_clicked_message: SubmitClickedMessage = {
           type: "SUBMIT_CLICKED",
           slug: slug,
+          attempt_id: attempt_id,
           timestamp: Date.now()
         }
         chrome.runtime.sendMessage(submit_clicked_message);
@@ -128,9 +131,87 @@ const watchRunSubmitClicks = () => {
   });
 }
 
+const clearPendingVerdict = () => {
+  pending_verdict_source = null;
+  pending_attempt_id = null;
+  pending_slug = null;
+};
+
+const startPendingVerdict = (source: "RUN" | "SUBMIT" | null, attempt_id: string | null , slug: string | null) => {
+  pending_verdict_source = source
+  pending_attempt_id = attempt_id;
+  pending_slug = slug;
+  baseline_elements = getVerdictCandidates(pending_verdict_source)
+  disappeared_elements = []
+}
+
+const getVerdictCandidates = (source: "RUN" | "SUBMIT" | null) => {
+  const console_result_elements = [
+    ...document.querySelectorAll(
+      '[data-e2e-locator="console-result"]'
+    ),
+  ];
+  if(source == "RUN"){
+    return [...console_result_elements ]
+  }
+  const submit_heading_elements = [
+    ...document.querySelectorAll("h3"),
+  ].filter((heading_element) =>
+    heading_element.textContent?.includes("testcases passed")
+  );
+  return [...console_result_elements , ...submit_heading_elements]
+}
+
+const checkPendingVerdict = () => {
+  if(pending_verdict_source === null || pending_attempt_id === null || pending_slug !== getSlugFromPath(window.location.pathname)){
+    clearPendingVerdict();
+    return;
+  }
+  const current_elements = getVerdictCandidates(pending_verdict_source)
+  const current_elements_set = new Set(current_elements)
+  for (const baseline_element of baseline_elements){
+    if (!current_elements_set.has(baseline_element)) {
+      disappeared_elements.push(baseline_element);
+    }
+  }
+  const baseline_elements_set = new Set(baseline_elements)
+  const disappeared_elements_set = new Set(disappeared_elements)
+  const final_verdict_element = current_elements.find((current_element) =>
+      !baseline_elements_set.has(current_element) ||
+      disappeared_elements_set.has(current_element)
+    );
+  if(final_verdict_element !== undefined){
+    console.log(`Verdict detected: ${pending_verdict_source} and its elements are ${final_verdict_element.tagName} ${final_verdict_element.textContent}`)
+    
+    const verdict_detected_message: VerdictDetectedMessage = {
+      type: "VERDICT_DETECTED",
+      attempt_id: pending_attempt_id,
+      slug: pending_slug,
+      source: pending_verdict_source,
+      verdict: final_verdict_element.textContent?.trim() ?? "unknown",
+      timestamp: Date.now()
+    }
+    chrome.runtime.sendMessage(verdict_detected_message);
+    clearPendingVerdict();
+  }
+} 
+
+const verdict_observer = new MutationObserver(() => {
+  checkPendingVerdict()
+})
+verdict_observer.observe(document.body, {
+  childList: true,
+  subtree: true,
+})
 
 watchRunSubmitClicks();
 let flushPendingSnapshot: (() => void) | null = tryToGetEditorText()
+let pending_verdict_source: "RUN" | "SUBMIT" | null = null;
+let pending_attempt_id: string | null = null;
+let pending_slug: string | null = null;
+let baseline_elements : Element[] = []
+let disappeared_elements : Element[] = []
+
 if (!flushPendingSnapshot) {
   console.log("Editor not found on first try.");
   const editor_observer = new MutationObserver(() => {

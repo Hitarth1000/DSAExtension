@@ -162,6 +162,20 @@ const getVerdictCandidates = (source: "RUN" | "SUBMIT" | null) => {
   return [...console_result_elements , ...submit_heading_elements]
 }
 
+const getVerdictText = (verdict_element: Element) => {
+  if (verdict_element.tagName === "H3") {
+    for (const child_node of verdict_element.childNodes) {
+      if (child_node.nodeType === Node.TEXT_NODE) {
+        const text = child_node.textContent?.trim();
+        if (text) {
+          return text;
+        }
+      }
+    }
+  }
+  return verdict_element.textContent?.trim() ?? "unknown";
+};
+
 const checkPendingVerdict = () => {
   if(pending_verdict_source === null || pending_attempt_id === null || pending_slug !== getSlugFromPath(window.location.pathname)){
     clearPendingVerdict();
@@ -188,7 +202,7 @@ const checkPendingVerdict = () => {
       attempt_id: pending_attempt_id,
       slug: pending_slug,
       source: pending_verdict_source,
-      verdict: final_verdict_element.textContent?.trim() ?? "unknown",
+      verdict: getVerdictText(final_verdict_element),
       timestamp: Date.now()
     }
     chrome.runtime.sendMessage(verdict_detected_message);

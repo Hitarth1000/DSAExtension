@@ -1,7 +1,6 @@
 import type { ExtensionMessage, CodeSnapShotMessage, TraceEvent } from "./messages";
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
-
 const pushTraceEventToStorage = async (trace_event: TraceEvent) => {
   try {
     const trace_key = `trace:${trace_event.slug}`;

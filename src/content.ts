@@ -1,5 +1,5 @@
 console.log("DSA Tutor content script loaded on:", document.title);
-import type { PageLoadedMessage, CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage } from "./messages";
+import type { PageLoadedMessage, CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage, ExtensionMessage } from "./messages";
 
 const getSlugFromPath = (path: string): string | "unknown" => {
   const parts = path.split("/").filter(Boolean);
@@ -15,6 +15,19 @@ const loaded_message: PageLoadedMessage = {
   slug: getSlugFromPath(window.location.pathname)
 };
 chrome.runtime.sendMessage(loaded_message);
+
+const sendMessageToBackground = (message: ExtensionMessage): boolean => {
+  if (!chrome.runtime?.id) {
+    return false;
+  }
+
+  try {
+    chrome.runtime.sendMessage(message);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const searchForLinesElement = (editor: Element | null) => {
   if (editor) {
@@ -58,7 +71,7 @@ const sendSnapshotMessageToBackground = (current_text: string | null, previous_s
       code: current_text,
       timestamp: Date.now()
     }
-    chrome.runtime.sendMessage(snapshot_message);
+    sendMessageToBackground(snapshot_message);
     console.log(`The lines elements found and are:\n${current_text}`);
     return current_text;
   }
@@ -107,7 +120,7 @@ const handleRunSubmitAttempt = (source: "RUN" | "SUBMIT") => {
     attempt_id: attempt_id,
     timestamp: Date.now(),
   };
-  chrome.runtime.sendMessage(attempt_message);
+  sendMessageToBackground(attempt_message);
 };
 
 const watchRunSubmitAttempts = () => {
@@ -213,7 +226,7 @@ const checkPendingVerdict = () => {
       verdict: getVerdictText(final_verdict_element),
       timestamp: Date.now()
     }
-    chrome.runtime.sendMessage(verdict_detected_message);
+    sendMessageToBackground(verdict_detected_message);
     clearPendingVerdict();
   }
 } 

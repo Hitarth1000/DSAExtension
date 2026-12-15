@@ -65,7 +65,7 @@ export const getPairedAttempts = (session_events: TraceEvent[]): AttemptRecap[] 
   return paired_attempts;
 };
 
-type SessionRecap = {
+export type SessionRecap = {
   slug: string
   session_id: string
   started_at: number

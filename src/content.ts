@@ -92,41 +92,43 @@ const watchCodeChanges = (lines_element: Element | null) => {
   return flushPendingSnapshot;
 }
 
+const handleRunSubmitAttempt = (source: "RUN" | "SUBMIT") => {
+  const slug = getSlugFromPath(window.location.pathname);
+  const attempt_id = crypto.randomUUID();
+  startPendingVerdict(source, attempt_id, slug);
+  flushPendingSnapshot?.();
+  console.log(`${source} attempt started.`);
+  const attempt_message: RunClickedMessage | SubmitClickedMessage = {
+    type: source === "RUN" ? "RUN_CLICKED" : "SUBMIT_CLICKED",
+    slug: slug,
+    attempt_id: attempt_id,
+    timestamp: Date.now(),
+  };
+  chrome.runtime.sendMessage(attempt_message);
+};
 
-const watchRunSubmitClicks = () => {
+const watchRunSubmitAttempts = () => {
   document.addEventListener("click", (event) => {
-    //console.log("Click event detected:", event.currentTarget,event.target);
     const target_element = event.target;
     if (target_element instanceof Element) {
       if(target_element.closest('[data-e2e-locator="console-run-button"]')){
-        const slug = getSlugFromPath(window.location.pathname)
-        const attempt_id = crypto.randomUUID();
-        startPendingVerdict("RUN", attempt_id, slug)
-        flushPendingSnapshot?.();
-        console.log("Run button clicked.");
-        const run_clicked_message: RunClickedMessage = {
-          type: "RUN_CLICKED",
-          slug: slug,
-          attempt_id: attempt_id,
-          timestamp: Date.now()
-        }
-        chrome.runtime.sendMessage(run_clicked_message);
+        handleRunSubmitAttempt("RUN")
       }else if(target_element.closest('[data-e2e-locator="console-submit-button"]')){
-        const slug = getSlugFromPath(window.location.pathname)
-        const attempt_id = crypto.randomUUID();
-        startPendingVerdict("SUBMIT", attempt_id, slug)
-        flushPendingSnapshot?.();
-        console.log("Submit button clicked.");
-        const submit_clicked_message: SubmitClickedMessage = {
-          type: "SUBMIT_CLICKED",
-          slug: slug,
-          attempt_id: attempt_id,
-          timestamp: Date.now()
-        }
-        chrome.runtime.sendMessage(submit_clicked_message);
+        handleRunSubmitAttempt("SUBMIT")
       }
     }else{
       console.log("Click event target is not an Element:", target_element);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if(event.repeat){
+      return;
+    }
+    const modifier_pressed = event.metaKey || event.ctrlKey;
+    if(modifier_pressed && event.key === "'"){
+      handleRunSubmitAttempt("RUN")
+    }else if(modifier_pressed && event.key === "Enter"){
+      handleRunSubmitAttempt("SUBMIT")
     }
   });
 }
@@ -218,7 +220,7 @@ verdict_observer.observe(document.body, {
   subtree: true,
 })
 
-watchRunSubmitClicks();
+watchRunSubmitAttempts();
 let flushPendingSnapshot: (() => void) | null = tryToGetEditorText()
 let pending_verdict_source: "RUN" | "SUBMIT" | null = null;
 let pending_attempt_id: string | null = null;

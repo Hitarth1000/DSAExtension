@@ -1,5 +1,18 @@
 console.log("DSA Tutor content script loaded on:", document.title);
-import type { PageLoadedMessage, CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage, ExtensionMessage } from "./messages";
+import type { PageLoadedMessage, CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage, ExtensionMessage, GetCurrentTabIdentityMessage, CurrentTabIdentity } from "./messages";
+
+chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage, _sender_, sendResponse) => {
+  if(request.type === "GET_CURRENT_TAB_IDENTITY"){
+    const slug = getSlugFromPath(window.location.pathname)
+    const current_tab_identity: CurrentTabIdentity = {
+      slug: slug,
+      session_id: getSessionId(slug)
+    }
+    sendResponse(current_tab_identity)
+  }else{
+    sendResponse(null)
+  }
+})
 
 const getSlugFromPath = (path: string): string | "unknown" => {
   const parts = path.split("/").filter(Boolean);

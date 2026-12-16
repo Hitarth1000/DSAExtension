@@ -37,6 +37,14 @@ export type VerdictDetectedMessage = {
   verdict: string;
   timestamp: number;
 }
+export type GetCurrentTabIdentityMessage = {
+  type : "GET_CURRENT_TAB_IDENTITY",
+}
+
+export type CurrentTabIdentity = {
+  slug: string,
+  session_id: string,
+}
 
 export type TraceEvent = CodeSnapShotMessage | RunClickedMessage | SubmitClickedMessage | VerdictDetectedMessage;
 

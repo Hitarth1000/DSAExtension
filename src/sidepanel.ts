@@ -1,30 +1,5 @@
-import type { TraceEvent } from "./messages";
-import { buildSessionRecap, getLatestSessionEvents, SessionRecap } from "./recap";
-const loadLatestRecap = async () => {
-  const storage_object = await chrome.storage.local.get<Record<string, TraceEvent[] | undefined>>(null);
-  const storage_entries = Object.entries(storage_object)
-  const trace_key_pattern = /^trace:/
-  const trace_arrays = storage_entries.filter(([key,value])=>{
-    return (trace_key_pattern.test(key) && Array.isArray(value) && value.length > 0)
-  }).map(([,value]) => {
-    return value as TraceEvent[]
-  })
-  trace_arrays.sort((first_trace , second_trace) => {
-    const first_last_timestamp = first_trace[first_trace.length - 1].timestamp;
-    const second_last_timestamp = second_trace[second_trace.length - 1].timestamp;
-    return second_last_timestamp - first_last_timestamp
-  })
-  if(trace_arrays.length !== 0){
-    const latest_trace = trace_arrays[0]
-    const session_events = getLatestSessionEvents(latest_trace)
-    const recap = buildSessionRecap(session_events)
-    console.log("Latest recap:", recap)
-    return recap
-  }else{
-    console.log("No trace found");
-    return null;
-  }
-}
+import type { TraceEvent, CurrentTabIdentity, GetCurrentTabIdentityMessage } from "./messages";
+import { buildSessionRecap, SessionRecap } from "./recap";
 
 const renderRecap = (recap:SessionRecap | null) => {
   const recap_element = document.querySelector("#recap");
@@ -53,10 +28,62 @@ const renderRecap = (recap:SessionRecap | null) => {
   }
 }
 
-const showLatestRecap = async () => {
-  const loaded_recap = await loadLatestRecap();
-  renderRecap(loaded_recap);
+const showCurrentTabRecap = async () => {
+  const current_tab_identity = await getCurrentTabIdentity()
+  if(current_tab_identity === null){
+    renderRecap(null)
+  }else{
+    const loaded_recap = await loadCurrentTabRecap(current_tab_identity);
+    renderRecap(loaded_recap);
+  }
 };
 
-showLatestRecap();
+
+const getCurrentTabIdentity = async () : Promise<CurrentTabIdentity | null> => {
+  const tabs = await chrome.tabs.query({
+    active: true,
+    currentWindow: true
+  })
+  const active_tab = tabs[0]
+  if(!active_tab?.id){
+    return null;
+  }
+  const get_current_tab_identity_message: GetCurrentTabIdentityMessage = {
+    type : "GET_CURRENT_TAB_IDENTITY",
+  }
+  try{
+    return await chrome.tabs.sendMessage(active_tab.id, get_current_tab_identity_message) as CurrentTabIdentity
+  }catch{
+    return null
+  }
+  
+}
+
+
+const loadCurrentTabRecap = async (current_tab_identity: CurrentTabIdentity) => {
+  const key = `trace:${current_tab_identity.slug}`
+  const trace_entrie_object = await chrome.storage.local.get<Record<string, TraceEvent[] | undefined>>(key);
+  const trace_entrie = trace_entrie_object[key] ?? []
+  const session_events = trace_entrie.filter((event)=>{
+    return event.session_id === current_tab_identity.session_id
+  })
+  return buildSessionRecap(session_events)
+}
+
+chrome.storage.onChanged.addListener((changes, area_name)=>{
+  if(area_name === "local"){
+    const trace_key_pattern = /^trace:/
+    const trace_changed = Object.keys(changes).some((key) => {
+      return trace_key_pattern.test(key)
+    })
+    if(trace_changed){
+      showCurrentTabRecap();
+    }
+  }
+})
+
+chrome.tabs.onActivated.addListener(() => {
+  showCurrentTabRecap();
+});
+showCurrentTabRecap();
 

@@ -1,8 +1,4 @@
-export type PageLoadedMessage = {
-  type: "PAGE_LOADED";
-  title: string;
-  slug: string;
-};
+
 
 export type CodeSnapShotMessage = {
   type: "CODE_SNAPSHOT";
@@ -48,4 +44,4 @@ export type CurrentTabIdentity = {
 
 export type TraceEvent = CodeSnapShotMessage | RunClickedMessage | SubmitClickedMessage | VerdictDetectedMessage;
 
-export type ExtensionMessage = PageLoadedMessage | CodeSnapShotMessage | RunClickedMessage | SubmitClickedMessage | VerdictDetectedMessage;
+export type ExtensionMessage =  CodeSnapShotMessage | RunClickedMessage | SubmitClickedMessage | VerdictDetectedMessage;

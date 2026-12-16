@@ -1,5 +1,5 @@
 console.log("DSA Tutor content script loaded on:", document.title);
-import type { PageLoadedMessage, CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage, ExtensionMessage, GetCurrentTabIdentityMessage, CurrentTabIdentity } from "./messages";
+import type {  CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage, ExtensionMessage, GetCurrentTabIdentityMessage, CurrentTabIdentity } from "./messages";
 
 chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage, _sender_, sendResponse) => {
   if(request.type === "GET_CURRENT_TAB_IDENTITY"){
@@ -22,12 +22,7 @@ const getSlugFromPath = (path: string): string | "unknown" => {
   return "unknown";
 }
 
-const loaded_message: PageLoadedMessage = {
-  type: "PAGE_LOADED",
-  title: document.title,
-  slug: getSlugFromPath(window.location.pathname)
-};
-chrome.runtime.sendMessage(loaded_message);
+
 
 const sendMessageToBackground = (message: ExtensionMessage): boolean => {
   if (!chrome.runtime?.id) {
@@ -76,7 +71,7 @@ const tryToGetEditorText = (editor_observer?: MutationObserver) => {
 
 const sendSnapshotMessageToBackground = (current_text: string | null, previous_snapshot: string | null) => {
   const slug = getSlugFromPath(window.location.pathname);
-  if (current_text !== null && current_text !== previous_snapshot) {
+  if (current_text !== null && current_text !== previous_snapshot && recording_paused === false) {
     const snapshot_message: CodeSnapShotMessage = {
       type: "CODE_SNAPSHOT",
       slug: slug,
@@ -120,6 +115,9 @@ const watchCodeChanges = (lines_element: Element | null) => {
 }
 
 const handleRunSubmitAttempt = (source: "RUN" | "SUBMIT") => {
+  if(recording_paused === true){
+    return;
+  }
   const slug = getSlugFromPath(window.location.pathname);
   const attempt_id = crypto.randomUUID();
   const attempt_session_id = getSessionId(slug);
@@ -210,7 +208,7 @@ const getVerdictText = (verdict_element: Element) => {
 };
 
 const checkPendingVerdict = () => {
-  if(pending_verdict_source === null || pending_attempt_id === null || pending_slug !== getSlugFromPath(window.location.pathname) || pending_session_id !== session_id){
+  if(pending_verdict_source === null || pending_attempt_id === null || pending_slug !== getSlugFromPath(window.location.pathname) || pending_session_id !== session_id || recording_paused === true){
     clearPendingVerdict();
     return;
   }
@@ -270,6 +268,26 @@ let baseline_elements : Element[] = []
 let disappeared_elements : Element[] = []
 let session_id: string = crypto.randomUUID();
 let session_slug: string | null = null
+let recording_paused = false;
+const loadRecordingPausedState = async () => {
+  const recording_state_object = await chrome.storage.local.get<Record<string, boolean | undefined>>("recording_paused");
+  recording_paused = recording_state_object["recording_paused"] ?? false;
+  console.log("Recording paused:", recording_paused);
+};
+
+loadRecordingPausedState();
+chrome.storage.onChanged.addListener((changes, area_name)=>{
+  if(area_name !== "local"){
+    return null;
+  }
+  const recording_paused_change = changes["recording_paused"];
+  if (recording_paused_change === undefined) {
+    return;
+  }
+  recording_paused = (recording_paused_change.newValue as boolean | undefined) ?? false;
+  console.log("Recording paused:", recording_paused);
+})
+
 if (!flushPendingSnapshot) {
   console.log("Editor not found on first try.");
   const editor_observer = new MutationObserver(() => {

@@ -6,7 +6,7 @@ const renderRecap = (recap:SessionRecap | null) => {
   if(recap_element === null){
     console.log("Recap element not found")
   }else if(recap === null){
-    console.log("Recap not found")
+    console.log("No LeetCode session connected. Open a LeetCode problem, or refresh this tab after reloading the extension.")
     recap_element.textContent = "Recap not found"
   }else{
     const slug = document.createElement("h2")
@@ -85,5 +85,38 @@ chrome.storage.onChanged.addListener((changes, area_name)=>{
 chrome.tabs.onActivated.addListener(() => {
   showCurrentTabRecap();
 });
-showCurrentTabRecap();
 
+
+const showRecordingPausedState = async () => {
+  const pause_button_element = document.querySelector("#pause-toggle")
+  if(pause_button_element === null){
+    return null;
+  }
+  const recording_state_object = await chrome.storage.local.get<Record<string, boolean>>("recording_paused")
+  let recording_state = recording_state_object["recording_paused"]
+  if(recording_state === undefined){
+    await chrome.storage.local.set({"recording_paused": false})
+    recording_state = false
+  }
+  pause_button_element.textContent = recording_state ? "Resume Recording" : "Pause Recording"
+
+}
+
+const toggleRecordingPausedState = async () => {
+  const pause_button_element = document.querySelector("#pause-toggle")
+  if(pause_button_element === null){
+    return null;
+  }
+  const recording_state_object = await chrome.storage.local.get<Record<string, boolean>>("recording_paused")
+  const recording_state = recording_state_object["recording_paused"] ?? false
+  await chrome.storage.local.set({"recording_paused": !recording_state})
+  showRecordingPausedState()
+}
+
+const pause_button_element = document.querySelector("#pause-toggle");
+pause_button_element?.addEventListener("click", toggleRecordingPausedState);
+
+
+
+showCurrentTabRecap();
+showRecordingPausedState();

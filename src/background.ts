@@ -27,9 +27,7 @@ const enqueueTraceEvent = (trace_event: TraceEvent) => {
 console.log("DSA Tutor background worker started");
 let trace_append_queue: Promise<void> = Promise.resolve();
 chrome.runtime.onMessage.addListener(async (message:ExtensionMessage) => {
-  if (message.type === "PAGE_LOADED") {
-    console.log(`Page loaded with title: ${message.title} and slug: ${message.slug}`);
-  } else if (["CODE_SNAPSHOT", "RUN_CLICKED", "SUBMIT_CLICKED", "VERDICT_DETECTED"].includes(message.type)) 
+  if (["CODE_SNAPSHOT", "RUN_CLICKED", "SUBMIT_CLICKED", "VERDICT_DETECTED"].includes(message.type)) 
   {
     enqueueTraceEvent(message);
   } 

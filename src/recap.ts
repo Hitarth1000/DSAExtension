@@ -1,7 +1,5 @@
-import { TraceEvent, CodeSnapShotMessage } from "./messages"
-
-
-
+import type { TraceEvent } from "./types/message-types";
+import type {AttemptRecap, PendingAttempt, SessionRecap} from "./types/recap-types";
 
 export const getLatestSessionEvents = (trace_events: TraceEvent[]) => {
   if(trace_events.length === 0){
@@ -13,21 +11,6 @@ export const getLatestSessionEvents = (trace_events: TraceEvent[]) => {
   })
   return last_session_events;
 }
-export type AttemptRecap = {
-  attempt_id: string;
-  source: "RUN" | "SUBMIT";
-  verdict: string;
-  clicked_at: number;
-  verdict_at: number;
-  judged_code: string | null;
-};
-
-type PendingAttempt = {
-  attempt_id: string;
-  source: "RUN" | "SUBMIT";
-  clicked_at: number;
-  judged_code: string | null;
-};
 
 export const getPairedAttempts = (session_events: TraceEvent[]): AttemptRecap[] => {
   let latest_code: string | null = null;
@@ -64,20 +47,6 @@ export const getPairedAttempts = (session_events: TraceEvent[]): AttemptRecap[] 
   }
   return paired_attempts;
 };
-
-export type SessionRecap = {
-  slug: string
-  session_id: string
-  started_at: number
-  ended_at: number
-  duration_ms: number
-  snapshot_count: number
-  longest_gap_ms: number
-  attempts: AttemptRecap[]
-  first_code: string | null
-  last_code: string | null
-}
-
 
 export const buildSessionRecap = (session_events: TraceEvent[]) : SessionRecap | null => {
   if(session_events.length === 0){

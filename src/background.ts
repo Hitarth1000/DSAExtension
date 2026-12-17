@@ -1,6 +1,10 @@
-import type { ExtensionMessage, CodeSnapShotMessage, TraceEvent } from "./messages";
+import type { ExtensionMessage, TraceEvent } from "./messages";
 
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+const enqueueTraceEvent = (trace_event: TraceEvent) => {
+  trace_append_queue = trace_append_queue.then(() => pushTraceEventToStorage(trace_event))
+  return trace_append_queue
+}
+
 const pushTraceEventToStorage = async (trace_event: TraceEvent) => {
   try {
     const trace_key = `trace:${trace_event.slug}`;
@@ -18,17 +22,13 @@ const pushTraceEventToStorage = async (trace_event: TraceEvent) => {
   }
 }
 
-const enqueueTraceEvent = (trace_event: TraceEvent) => {
-  trace_append_queue = trace_append_queue.then(() => pushTraceEventToStorage(trace_event))
-  return trace_append_queue
-}
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
-
-console.log("DSA Tutor background worker started");
-let trace_append_queue: Promise<void> = Promise.resolve();
 chrome.runtime.onMessage.addListener(async (message:ExtensionMessage) => {
   if (["CODE_SNAPSHOT", "RUN_CLICKED", "SUBMIT_CLICKED", "VERDICT_DETECTED"].includes(message.type)) 
   {
     enqueueTraceEvent(message);
   } 
 });
+
+let trace_append_queue: Promise<void> = Promise.resolve();

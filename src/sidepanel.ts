@@ -1,5 +1,8 @@
-import type { TraceEvent, CurrentTabIdentity, GetCurrentTabIdentityMessage } from "./messages";
-import { buildSessionRecap, SessionRecap } from "./recap";
+import type { TraceEvent, CurrentTabIdentity, GetCurrentTabIdentityMessage } from "./types/message-types";
+import type {AttemptRecap, PendingAttempt, SessionRecap} from "./types/recap-types";
+import { buildSessionRecap } from "./recap";
+import { getFakeTutorHint } from "./tutor";
+import type { TutorHint } from "./types/tutor-types";
 
 const renderRecap = (recap:SessionRecap | null) => {
   const recap_element = document.querySelector("#recap");
@@ -38,7 +41,6 @@ const showCurrentTabRecap = async () => {
   }
 };
 
-
 const getCurrentTabIdentity = async () : Promise<CurrentTabIdentity | null> => {
   const tabs = await chrome.tabs.query({
     active: true,
@@ -59,7 +61,6 @@ const getCurrentTabIdentity = async () : Promise<CurrentTabIdentity | null> => {
   
 }
 
-
 const loadCurrentTabRecap = async (current_tab_identity: CurrentTabIdentity) => {
   const key = `trace:${current_tab_identity.slug}`
   const trace_entrie_object = await chrome.storage.local.get<Record<string, TraceEvent[] | undefined>>(key);
@@ -69,23 +70,6 @@ const loadCurrentTabRecap = async (current_tab_identity: CurrentTabIdentity) => 
   })
   return buildSessionRecap(session_events)
 }
-
-chrome.storage.onChanged.addListener((changes, area_name)=>{
-  if(area_name === "local"){
-    const trace_key_pattern = /^trace:/
-    const trace_changed = Object.keys(changes).some((key) => {
-      return trace_key_pattern.test(key)
-    })
-    if(trace_changed){
-      showCurrentTabRecap();
-    }
-  }
-})
-
-chrome.tabs.onActivated.addListener(() => {
-  showCurrentTabRecap();
-});
-
 
 const showRecordingPausedState = async () => {
   const pause_button_element = document.querySelector("#pause-toggle")
@@ -113,10 +97,103 @@ const toggleRecordingPausedState = async () => {
   showRecordingPausedState()
 }
 
+const renderTutorHint = (tutor_hint: TutorHint | null) => {
+  const hint_section = document.querySelector("#hint")
+  if(hint_section === null){
+    return null;
+  }else if(tutor_hint === null){
+    hint_section.replaceChildren()
+    hint_section.textContent = "No recorded session yet. Make sure recording is on, then type or run code once."
+  }else{
+    const tutor_hint_element = document.createElement("h2")
+    tutor_hint_element.textContent = "Tutor hint";
+    let hints = []
+    for(const [section, hint] of Object.entries(tutor_hint)){
+      const hint_element = document.createElement("p")
+      hint_element.textContent = `${section}: ${hint}`
+      hints.push(hint_element)
+    }
+    hint_section.replaceChildren(tutor_hint_element, ...hints)
+  }
+  return null;
+}
+
+const toggleTutorHint = () => {
+  if(hint_visible){
+    hideTutorHint()
+  }else{
+    showTutorHint()
+  }
+}
+
+const showTutorHint = async () => {
+  hint_visible = true
+  updateHintButtonText();
+  const current_tab_identity = await getCurrentTabIdentity()
+  if (!hint_visible) {
+    return;
+  }
+  if(current_tab_identity === null){
+    const hint_section = document.querySelector("#hint")
+    if(hint_section !== null){
+      hint_section.replaceChildren()
+      hint_section.textContent = "No LeetCode session connected, open problem or refresh tab"
+    }
+  }else{
+    const recap = await loadCurrentTabRecap(current_tab_identity)
+    if (!hint_visible) {
+      return;
+    }
+    if(recap === null){
+      renderTutorHint(null)
+      return null;
+    }else{
+      const hint = getFakeTutorHint(recap)
+      renderTutorHint(hint)
+    }
+  }
+}
+
+const hideTutorHint = () => {
+  hint_visible = false
+  updateHintButtonText();
+  const hint_section = document.querySelector("#hint")
+  if(hint_section !== null){
+    hint_section.replaceChildren()
+  }
+}
+
+const updateHintButtonText = () => {
+  if (hint_button_element !== null) {
+    hint_button_element.textContent = hint_visible ? "Hide hint" : "Get hint";
+  }
+};
+
+const trace_key_pattern = /^trace:/
+const hint_button_element = document.querySelector("#get-hint")
+hint_button_element?.addEventListener("click",toggleTutorHint)
 const pause_button_element = document.querySelector("#pause-toggle");
 pause_button_element?.addEventListener("click", toggleRecordingPausedState);
+let hint_visible = false;
 
+chrome.storage.onChanged.addListener((changes, area_name)=>{
+  if(area_name === "local"){
+    const trace_changed = Object.keys(changes).some((key) => {
+      return trace_key_pattern.test(key)
+    })
+    if(trace_changed){
+      showCurrentTabRecap();
+      if(hint_visible){
+        showTutorHint()
+      }
+    }
+  }
+})
 
+chrome.tabs.onActivated.addListener(() => {
+  showCurrentTabRecap();
+  hideTutorHint()
+});
 
 showCurrentTabRecap();
 showRecordingPausedState();

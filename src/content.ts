@@ -1,18 +1,4 @@
-console.log("DSA Tutor content script loaded on:", document.title);
 import type {  CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage, ExtensionMessage, GetCurrentTabIdentityMessage, CurrentTabIdentity } from "./messages";
-
-chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage, _sender_, sendResponse) => {
-  if(request.type === "GET_CURRENT_TAB_IDENTITY"){
-    const slug = getSlugFromPath(window.location.pathname)
-    const current_tab_identity: CurrentTabIdentity = {
-      slug: slug,
-      session_id: getSessionId(slug)
-    }
-    sendResponse(current_tab_identity)
-  }else{
-    sendResponse(null)
-  }
-})
 
 const getSlugFromPath = (path: string): string | "unknown" => {
   const parts = path.split("/").filter(Boolean);
@@ -22,38 +8,6 @@ const getSlugFromPath = (path: string): string | "unknown" => {
   return "unknown";
 }
 
-
-
-const sendMessageToBackground = (message: ExtensionMessage): boolean => {
-  if (!chrome.runtime?.id) {
-    return false;
-  }
-
-  try {
-    chrome.runtime.sendMessage(message);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const searchForLinesElement = (editor: Element | null) => {
-  if (editor) {
-    let lines_element = editor.querySelector(".view-lines");
-    return lines_element;
-  }
-  console.log("Editor not found, cannot search for lines element.");
-  return null;
-}
-const getTextFromLinesElement = (lines_element: Element | null) => {
-  if (lines_element) {
-    const lines = Array.from(lines_element.querySelectorAll(".view-line")).map((line) => line.textContent?.replaceAll("\u00A0", " ") || "");
-    const text = lines.join("\n");
-    return text;
-  }
-  console.log("Lines element not found, cannot search for individual lines.");
-  return null;
-}
 const tryToGetEditorText = (editor_observer?: MutationObserver) => {
   let editor = document.querySelector(".monaco-editor")
   if (editor) {
@@ -69,22 +23,35 @@ const tryToGetEditorText = (editor_observer?: MutationObserver) => {
   return null;
 }
 
-const sendSnapshotMessageToBackground = (current_text: string | null, previous_snapshot: string | null) => {
-  const slug = getSlugFromPath(window.location.pathname);
-  if (current_text !== null && current_text !== previous_snapshot && recording_paused === false) {
-    const snapshot_message: CodeSnapShotMessage = {
-      type: "CODE_SNAPSHOT",
-      slug: slug,
-      session_id: getSessionId(slug),
-      code: current_text,
-      timestamp: Date.now()
-    }
-    sendMessageToBackground(snapshot_message);
-    console.log(`The lines elements found and are:\n${current_text}`);
-    return current_text;
+const searchForLinesElement = (editor: Element | null) => {
+  if (editor) {
+    let lines_element = editor.querySelector(".view-lines");
+    return lines_element;
   }
-  return previous_snapshot;
+  return null;
 }
+
+const getTextFromLinesElement = (lines_element: Element | null) => {
+  if (lines_element) {
+    const lines = Array.from(lines_element.querySelectorAll(".view-line")).map((line) => line.textContent?.replaceAll("\u00A0", " ") || "");
+    const text = lines.join("\n");
+    return text;
+  }
+  console.log("Lines element not found, cannot search for individual lines.");
+  return null;
+}
+
+const sendMessageToBackground = (message: ExtensionMessage): boolean => {
+  if (!chrome.runtime?.id) {
+    return false;
+  }
+  try {
+    chrome.runtime.sendMessage(message);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const watchCodeChanges = (lines_element: Element | null) => {
   let timer_id: ReturnType<typeof setTimeout> | undefined;
@@ -114,25 +81,22 @@ const watchCodeChanges = (lines_element: Element | null) => {
   return flushPendingSnapshot;
 }
 
-const handleRunSubmitAttempt = (source: "RUN" | "SUBMIT") => {
-  if(recording_paused === true){
-    return;
-  }
+const sendSnapshotMessageToBackground = (current_text: string | null, previous_snapshot: string | null) => {
   const slug = getSlugFromPath(window.location.pathname);
-  const attempt_id = crypto.randomUUID();
-  const attempt_session_id = getSessionId(slug);
-  startPendingVerdict(source, attempt_id, slug, attempt_session_id);
-  flushPendingSnapshot?.();
-  console.log(`${source} attempt started.`);
-  const attempt_message: RunClickedMessage | SubmitClickedMessage = {
-    type: source === "RUN" ? "RUN_CLICKED" : "SUBMIT_CLICKED",
-    slug: slug,
-    session_id: attempt_session_id,
-    attempt_id: attempt_id,
-    timestamp: Date.now(),
-  };
-  sendMessageToBackground(attempt_message);
-};
+  if (current_text !== null && current_text !== previous_snapshot && recording_paused === false) {
+    const snapshot_message: CodeSnapShotMessage = {
+      type: "CODE_SNAPSHOT",
+      slug: slug,
+      session_id: getSessionId(slug),
+      code: current_text,
+      timestamp: Date.now()
+    }
+    sendMessageToBackground(snapshot_message);
+    console.log(`The lines elements found and are:\n${current_text}`);
+    return current_text;
+  }
+  return previous_snapshot;
+}
 
 const watchRunSubmitAttempts = () => {
   document.addEventListener("click", (event) => {
@@ -159,6 +123,26 @@ const watchRunSubmitAttempts = () => {
     }
   });
 }
+
+const handleRunSubmitAttempt = (source: "RUN" | "SUBMIT") => {
+  if(recording_paused === true){
+    return;
+  }
+  const slug = getSlugFromPath(window.location.pathname);
+  const attempt_id = crypto.randomUUID();
+  const attempt_session_id = getSessionId(slug);
+  startPendingVerdict(source, attempt_id, slug, attempt_session_id);
+  flushPendingSnapshot?.();
+  console.log(`${source} attempt started.`);
+  const attempt_message: RunClickedMessage | SubmitClickedMessage = {
+    type: source === "RUN" ? "RUN_CLICKED" : "SUBMIT_CLICKED",
+    slug: slug,
+    session_id: attempt_session_id,
+    attempt_id: attempt_id,
+    timestamp: Date.now(),
+  };
+  sendMessageToBackground(attempt_message);
+};
 
 const clearPendingVerdict = () => {
   pending_verdict_source = null;
@@ -250,6 +234,13 @@ const getSessionId = (slug: string) => {
   return session_id;
 };
 
+const loadRecordingPausedState = async () => {
+  const recording_state_object = await chrome.storage.local.get<Record<string, boolean | undefined>>("recording_paused");
+  recording_paused = recording_state_object["recording_paused"] ?? false;
+  console.log("Recording paused:", recording_paused);
+};
+
+
 const verdict_observer = new MutationObserver(() => {
   checkPendingVerdict()
 })
@@ -257,8 +248,6 @@ verdict_observer.observe(document.body, {
   childList: true,
   subtree: true,
 })
-
-watchRunSubmitAttempts();
 let flushPendingSnapshot: (() => void) | null = tryToGetEditorText()
 let pending_verdict_source: "RUN" | "SUBMIT" | null = null;
 let pending_attempt_id: string | null = null;
@@ -269,13 +258,7 @@ let disappeared_elements : Element[] = []
 let session_id: string = crypto.randomUUID();
 let session_slug: string | null = null
 let recording_paused = false;
-const loadRecordingPausedState = async () => {
-  const recording_state_object = await chrome.storage.local.get<Record<string, boolean | undefined>>("recording_paused");
-  recording_paused = recording_state_object["recording_paused"] ?? false;
-  console.log("Recording paused:", recording_paused);
-};
 
-loadRecordingPausedState();
 chrome.storage.onChanged.addListener((changes, area_name)=>{
   if(area_name !== "local"){
     return null;
@@ -298,3 +281,19 @@ if (!flushPendingSnapshot) {
     subtree: true,
   })
 };
+
+chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage, _sender_, sendResponse) => {
+  if(request.type === "GET_CURRENT_TAB_IDENTITY"){
+    const slug = getSlugFromPath(window.location.pathname)
+    const current_tab_identity: CurrentTabIdentity = {
+      slug: slug,
+      session_id: getSessionId(slug)
+    }
+    sendResponse(current_tab_identity)
+  }else{
+    sendResponse(null)
+  }
+})
+
+loadRecordingPausedState();
+watchRunSubmitAttempts();

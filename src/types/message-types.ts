@@ -34,6 +34,9 @@ export type VerdictDetectedMessage = {
 export type GetCurrentTabIdentityMessage = {
   type : "GET_CURRENT_TAB_IDENTITY",
 }
+export type GetProblemContextMessage = {
+  type : "GET_PROBLEM_CONTEXT",
+}
 
 export type CurrentTabIdentity = {
   slug: string,

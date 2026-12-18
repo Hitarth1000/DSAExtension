@@ -1,4 +1,4 @@
-import type { ExtensionMessage, TraceEvent } from "./messages";
+import type { ExtensionMessage, TraceEvent } from "./types/message-types";
 
 const enqueueTraceEvent = (trace_event: TraceEvent) => {
   trace_append_queue = trace_append_queue.then(() => pushTraceEventToStorage(trace_event))

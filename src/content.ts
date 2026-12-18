@@ -1,4 +1,5 @@
-import type {  CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage, ExtensionMessage, GetCurrentTabIdentityMessage, CurrentTabIdentity } from "./messages";
+import type {  CodeSnapShotMessage, RunClickedMessage, SubmitClickedMessage, VerdictDetectedMessage, ExtensionMessage, GetCurrentTabIdentityMessage, CurrentTabIdentity, GetProblemContextMessage } from "./types/message-types";
+import type { ProblemContext } from "./types/tutor-types";
 
 const getSlugFromPath = (path: string): string | "unknown" => {
   const parts = path.split("/").filter(Boolean);
@@ -240,6 +241,35 @@ const loadRecordingPausedState = async () => {
   console.log("Recording paused:", recording_paused);
 };
 
+const getProblemContext = () : ProblemContext | null => {
+  const problem_description_element = document.querySelector(`[data-track-load="description_content"]`)
+  if(problem_description_element === null){
+    return null;
+  }
+  const problem_description_element_clone = problem_description_element.cloneNode(true) as HTMLElement
+  problem_description_element_clone.querySelectorAll("[data-example-lang-controls]").forEach((element) => element.remove());
+  problem_description_element_clone.querySelectorAll("sup").forEach((element) => {
+    element.textContent = `^${element.textContent}`
+  })
+  const problem_statement = problem_description_element_clone.innerText.trim()
+  const problem_title = document.title.replace("- LeetCode", "").trim()
+  if(problem_statement === "" || problem_title === ""){
+    return null;
+  }
+  let problem_language = document.querySelector(`[data-e2e-locator="lang-selector-button"]`)?.getAttribute("data-e2e-lang") ?? null
+  if(problem_language === ""){
+    problem_language = null
+  }
+  const slug = getSlugFromPath(window.location.pathname)
+  const problem_context: ProblemContext = {
+    slug: slug, 
+    title: problem_title, 
+    statement: problem_statement, 
+    language: problem_language
+  }
+  return problem_context
+}
+
 
 const verdict_observer = new MutationObserver(() => {
   checkPendingVerdict()
@@ -282,7 +312,7 @@ if (!flushPendingSnapshot) {
   })
 };
 
-chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage, _sender_, sendResponse) => {
+chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage | GetProblemContextMessage, _sender_, sendResponse) => {
   if(request.type === "GET_CURRENT_TAB_IDENTITY"){
     const slug = getSlugFromPath(window.location.pathname)
     const current_tab_identity: CurrentTabIdentity = {
@@ -290,6 +320,11 @@ chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage, _se
       session_id: getSessionId(slug)
     }
     sendResponse(current_tab_identity)
+  }else if(request.type === "GET_PROBLEM_CONTEXT"){
+    if(recording_paused){
+      sendResponse(null);
+    }
+    sendResponse(getProblemContext());
   }else{
     sendResponse(null)
   }

@@ -1,7 +1,6 @@
 from typing import Literal
 from pydantic import BaseModel
 
-
 class AttemptRecap(BaseModel):
   attempt_id: str
   source: Literal["RUN", "SUBMIT"]
@@ -9,7 +8,6 @@ class AttemptRecap(BaseModel):
   clicked_at: int
   verdict_at: int
   judged_code: str | None
-
 
 class SessionRecap(BaseModel):
   slug: str
@@ -28,7 +26,6 @@ class ProblemContext(BaseModel):
   title: str
   statement: str
   language: str | None
-
 
 class TutorRequest(BaseModel):
   problem_context: ProblemContext

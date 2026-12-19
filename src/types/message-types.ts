@@ -5,6 +5,7 @@ export type CodeSnapShotMessage = {
   code: string;
   timestamp: number;
 };
+
 export type RunClickedMessage = {
   type: "RUN_CLICKED";
   slug: string;
@@ -34,6 +35,7 @@ export type VerdictDetectedMessage = {
 export type GetCurrentTabIdentityMessage = {
   type : "GET_CURRENT_TAB_IDENTITY",
 }
+
 export type GetProblemContextMessage = {
   type : "GET_PROBLEM_CONTEXT",
 }
@@ -44,5 +46,3 @@ export type CurrentTabIdentity = {
 }
 
 export type TraceEvent = CodeSnapShotMessage | RunClickedMessage | SubmitClickedMessage | VerdictDetectedMessage;
-
-export type ExtensionMessage =  CodeSnapShotMessage | RunClickedMessage | SubmitClickedMessage | VerdictDetectedMessage;

@@ -1,8 +1,8 @@
-import type { ExtensionMessage, TraceEvent } from "./types/message-types";
+import type { TraceEvent } from "./types/message-types";
 
 const enqueueTraceEvent = (trace_event: TraceEvent) => {
   trace_append_queue = trace_append_queue.then(() => pushTraceEventToStorage(trace_event))
-  return trace_append_queue
+  return;
 }
 
 const pushTraceEventToStorage = async (trace_event: TraceEvent) => {
@@ -16,19 +16,19 @@ const pushTraceEventToStorage = async (trace_event: TraceEvent) => {
     trace_array.push(trace_event);
     key_object[trace_key] = trace_array;
     await chrome.storage.local.set(key_object);
-    console.log(`Trace event pushed to storage with key object:`, key_object, `at timestamp ${trace_event.timestamp}` ,`and now has ${trace_array.length} events.`);
   } catch (error) {
     console.error(`Error pushing trace event to storage for slug: ${trace_event.slug}`, error);
   }
 }
 
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
-
-chrome.runtime.onMessage.addListener(async (message:ExtensionMessage) => {
+chrome.runtime.onMessage.addListener(async (message : TraceEvent) => {
   if (["CODE_SNAPSHOT", "RUN_CLICKED", "SUBMIT_CLICKED", "VERDICT_DETECTED"].includes(message.type)) 
   {
     enqueueTraceEvent(message);
   } 
+  return;
 });
+
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
 let trace_append_queue: Promise<void> = Promise.resolve();

@@ -1,17 +1,6 @@
 import type { TraceEvent } from "./types/message-types";
 import type {AttemptRecap, PendingAttempt, SessionRecap} from "./types/recap-types";
 
-export const getLatestSessionEvents = (trace_events: TraceEvent[]) => {
-  if(trace_events.length === 0){
-    return []
-  }
-  const last_element_session_id = trace_events[trace_events.length-1].session_id
-  const last_session_events = trace_events.filter((event) => {
-    return event.session_id === last_element_session_id
-  })
-  return last_session_events;
-}
-
 export const getPairedAttempts = (session_events: TraceEvent[]): AttemptRecap[] => {
   let latest_code: string | null = null;
   const pending_attempts: PendingAttempt[] = [];
@@ -57,31 +46,31 @@ export const buildSessionRecap = (session_events: TraceEvent[]) : SessionRecap |
   });
   const slug: string = ordered_events[0].slug;
   const session_id: string = ordered_events[0].session_id;
-  const start_at: number= ordered_events[0].timestamp;
-  const end_at: number= ordered_events[ordered_events.length-1].timestamp;
-  const duration_ms: number= end_at-start_at;
+  const started_at: number = ordered_events[0].timestamp;
+  const ended_at: number = ordered_events[ordered_events.length-1].timestamp;
+  const duration_ms: number = ended_at-started_at;
   let snapshot_count = 0;
   let longest_gap_ms = 0;
   const attempts = getPairedAttempts(ordered_events);
   let first_code: string | null = null;
   let last_code: string | null = null;
   let prev_event = ordered_events[0]
-  for (const event of ordered_events) {
-    longest_gap_ms = Math.max(longest_gap_ms, event.timestamp-prev_event.timestamp)
-    if (event.type === "CODE_SNAPSHOT") {
+  for (const trace_event of ordered_events) {
+    longest_gap_ms = Math.max(longest_gap_ms, trace_event.timestamp-prev_event.timestamp)
+    if (trace_event.type === "CODE_SNAPSHOT") {
       snapshot_count += 1
       if(first_code === null){
-        first_code = event.code
+        first_code = trace_event.code
       }
-      last_code = event.code 
+      last_code = trace_event.code 
     }
-    prev_event = event;
+    prev_event = trace_event;
   }
   const session_recap:SessionRecap = {
     slug: slug,
     session_id: session_id,
-    started_at: start_at,
-    ended_at: end_at,
+    started_at: started_at,
+    ended_at: ended_at,
     duration_ms: duration_ms,
     snapshot_count: snapshot_count,
     longest_gap_ms: longest_gap_ms,

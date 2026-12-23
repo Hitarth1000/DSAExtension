@@ -1,6 +1,6 @@
 import type { TraceEvent } from "./types/message-types";
 import type {AttemptRecap, PendingAttempt, SessionRecap} from "./types/recap-types";
-
+import { RecordingPauseInterval } from "./types/recording-types";
 export const getPairedAttempts = (session_events: TraceEvent[]): AttemptRecap[] => {
   let latest_code: string | null = null;
   const pending_attempts: PendingAttempt[] = [];
@@ -37,7 +37,7 @@ export const getPairedAttempts = (session_events: TraceEvent[]): AttemptRecap[] 
   return paired_attempts;
 };
 
-export const buildSessionRecap = (session_events: TraceEvent[]) : SessionRecap | null => {
+export const buildSessionRecap = (session_events: TraceEvent[], recording_pause_intervals: RecordingPauseInterval[]) : SessionRecap | null => {
   if(session_events.length === 0){
     return null;
   } 
@@ -48,7 +48,13 @@ export const buildSessionRecap = (session_events: TraceEvent[]) : SessionRecap |
   const session_id: string = ordered_events[0].session_id;
   const started_at: number = ordered_events[0].timestamp;
   const ended_at: number = ordered_events[ordered_events.length-1].timestamp;
-  const duration_ms: number = ended_at-started_at;
+  const raw_session_duration = ended_at-started_at;
+  const total_overlap = recording_pause_intervals.map((interval)=>{
+      const overlap_start = interval.started_at > started_at ? interval.started_at : started_at
+      const overlap_end = interval.ended_at !== null ? (interval.ended_at > ended_at ? ended_at : interval.ended_at) : ended_at
+      return overlap_end - overlap_start >= 0 ? overlap_end - overlap_start : 0
+  }).reduce((acc, curr) => acc + curr, 0);
+  const duration_ms: number = raw_session_duration - total_overlap
   let snapshot_count = 0;
   let longest_gap_ms = 0;
   const attempts = getPairedAttempts(ordered_events);
@@ -56,7 +62,12 @@ export const buildSessionRecap = (session_events: TraceEvent[]) : SessionRecap |
   let last_code: string | null = null;
   let prev_event = ordered_events[0]
   for (const trace_event of ordered_events) {
-    longest_gap_ms = Math.max(longest_gap_ms, trace_event.timestamp-prev_event.timestamp)
+    const current_gap_pause_overlap  = recording_pause_intervals.map((interval)=>{
+      const overlap_start = interval.started_at > prev_event.timestamp ? interval.started_at : prev_event.timestamp
+      const overlap_end = interval.ended_at !== null ? (interval.ended_at > trace_event.timestamp ? trace_event.timestamp : interval.ended_at) : trace_event.timestamp
+      return overlap_end - overlap_start >= 0 ? overlap_end - overlap_start : 0
+  }).reduce((acc, curr) => acc + curr, 0);
+    longest_gap_ms = Math.max(longest_gap_ms, (trace_event.timestamp-prev_event.timestamp)-current_gap_pause_overlap)
     if (trace_event.type === "CODE_SNAPSHOT") {
       snapshot_count += 1
       if(first_code === null){

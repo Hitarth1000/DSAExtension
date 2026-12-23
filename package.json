@@ -3,13 +3,19 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "build": "esbuild src/background.ts src/content.ts src/sidepanel.ts --bundle --outdir=dist",
-    "watch": "esbuild src/background.ts src/content.ts src/sidepanel.ts --bundle --outdir=dist --watch",
+    "build": "esbuild src/background.ts src/content.ts src/sidepanel.tsx --bundle --outdir=dist",
+    "watch": "esbuild src/background.ts src/content.ts src/sidepanel.tsx --bundle --outdir=dist --watch",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

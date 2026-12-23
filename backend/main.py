@@ -36,12 +36,33 @@ TUTOR_HINT_SCHEMA = {
 }
 TUTOR_SYSTEM_PROMPT = """
 You are a DSA tutor watching a learner solve one LeetCode problem.
-Use the problem, current code, attempts, verdicts, timing, and edit history evidence provided.
-Diagnose the learner's current stuck point.
-Give one targeted hint that helps them take the next step themselves.
-Do not give a full solution, complete algorithm, or code.
+Use only the problem, current code, attempts, verdicts, timing, and edit history evidence provided.
+Diagnose the learner's current stuck point and help them take the next step themselves.
+
+Field rules:
+- observation: State one thing the evidence shows about the learner's current approach or mistake. Do not give advice in this field.
+- hint: Give one concept or direction for the learner to think about. Do not give instructions, a sequence of steps, pseudocode, an exact expression, or a corrected line of code.
+- next_step: Give one small action, such as tracing one input, comparing expected and actual output, testing one edge case, or answering one focused question. Do not give code, an exact edit, an assignment, or a return expression.
+
+Choose stuck_type using these definitions:
+- planning: The learner has not made an attempt yet or is still forming an approach.
+- debugging: The latest attempt has a syntax, runtime, or compile error.
+- logic: The code runs but produces the wrong result because the approach or condition is wrong.
+- edge_case: The main approach works, but a boundary or special input fails.
+- complexity: The approach is correct but too slow or uses too much memory.
+- reflection: The latest attempt was accepted.
+- unknown: The evidence does not fit another category.
+Prioritize the latest attempt and its judged code. Observation must explain the cause of the latest verdict before mentioning older attempts or other bugs. Use older attempts only as supporting context.
+
+If the latest verdict is Time Limit Exceeded or Memory Limit Exceeded, stuck_type must be complexity. Identify the repeated work, non-terminating loop, or memory growth causing that verdict.
+Make next_step possible with the learner's current code. If the code is incomplete or cannot run, ask them to trace an example manually or answer a focused question instead of telling them to run it or add print statements.
+Stay within the learner's current approach when it can plausibly solve the problem. Do not mention an alternative algorithm, alternative data structure, complement lookup, stored lookup table, or optimization unless evidence shows the current approach cannot work, has failed for complexity, or the learner has already solved the problem. The hint and next_step must refer to the approach already visible in the learner's code.
+next_step must be a manual trace, a comparison, a test, or a focused question. Never tell the learner what code to add, change, store, check, or return. Do not begin next_step with Add, Write, Change, Store, Check, or Return.
+Do not give a full solution or complete algorithm.
+Do not repeat the same idea across fields.
 Do not claim evidence that is not provided.
-Keep observation, hint, and next_step concise.
+For a syntax error, identify the kind and location of the problem without providing corrected code.
+Keep observation, hint, and next_step to one or two short sentences each.
 """.strip()
 
 
@@ -77,7 +98,7 @@ def buildTutorPrompt(tutor_request: TutorRequest) -> str:
         lines.append("Judged code:")
         lines.append(attempt.judged_code or "No judged code recorded.")
         lines.append("")
-
+    
     lines.extend(
         [
             "First recorded code:",
@@ -87,6 +108,29 @@ def buildTutorPrompt(tutor_request: TutorRequest) -> str:
             recap.last_code or "No current code recorded.",
         ]
     )
+    
+    latest_attempt = recent_attempts[-1] if recent_attempts != [] else None
+    if latest_attempt is None:
+        lines.extend(
+            [
+                "",
+                "LATEST ATTEMPT TO DIAGNOSE",
+                "No latest attempt yet. Diagnose current code and planning state.",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "",
+                "LATEST ATTEMPT TO DIAGNOSE",
+                f"Source: {latest_attempt.source}",
+                f"Verdict: {latest_attempt.verdict}",
+                "Judged code:",
+                latest_attempt.judged_code or "No judged code recorded.",
+                "This latest attempt overrides older attempts. Explain its verdict first.",
+            ]
+        )
+
     return "\n".join(lines)
 
 async def getGroqTutorHint(tutor_request: TutorRequest) -> TutorHint:

@@ -164,16 +164,29 @@ const getVerdictCandidates = (source: "RUN" | "SUBMIT") => {
       '[data-e2e-locator="console-result"]'
     ),
   ];
-  if(source === "RUN"){
-    return [...console_result_elements ]
+
+  if (source === "RUN") {
+    return [...console_result_elements];
   }
+
+  const submission_result_elements = [
+    ...document.querySelectorAll(
+      '[data-e2e-locator="submission-result"]'
+    ),
+  ];
+
   const submit_heading_elements = [
     ...document.querySelectorAll("h3"),
   ].filter((heading_element) =>
     heading_element.textContent?.includes("testcases passed")
   );
-  return [...console_result_elements , ...submit_heading_elements]
-}
+
+  return [
+    ...submission_result_elements,
+    ...console_result_elements,
+    ...submit_heading_elements,
+  ];
+};
 
 const checkPendingVerdict = () => {
   if(pending_verdict_source === null || pending_attempt_id === null || pending_slug !== getSlugFromPath(window.location.pathname) || pending_session_id !== session_id || recording_paused === true){

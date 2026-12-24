@@ -13,8 +13,8 @@ const SidePanel = () => {
   
  
   return(
-    <main>
-      <h1>
+    <main className="side-panel">
+      <h1 className="app-title">
         DSA Tutor
       </h1>
       <SidePanelControls 
@@ -43,5 +43,5 @@ const SidePanel = () => {
 const root_element = document.querySelector("#root")
 
 if (root_element !== null){
-  createRoot(root_element).render(<SidePanel/>)
+  createRoot(root_element).render(<SidePanel />)
 }

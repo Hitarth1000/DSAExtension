@@ -82,9 +82,7 @@ export default function TutorHintSection(props: TutorHintSectionProps): React.JS
           </div>
         )   
       : 
-        (
-        <p className="hint-status">Hint will appear here.</p>
-        )
+        null
       }
     </section>
   )      

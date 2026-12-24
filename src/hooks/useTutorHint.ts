@@ -136,7 +136,7 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
         setTutorHintUnavailableMessage("Loading session recap.");
         setTutorHint(null)
       }else{
-        setHintErrorMessage("error has occured")
+        setHintErrorMessage("An error occurred. Please try again.")
         setTutorHint(getFakeTutorHint(latest_recap))
         setTutorHintUnavailableMessage(null)
       }
@@ -165,7 +165,7 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
       setTutorHintUnavailableMessage("Loading session recap.");
       return;
     }
-    if(is_recording_paused){
+    if(is_recording_paused && current_tab_session_recap === null){
       setTutorHint(null);
       setHintErrorMessage(null)
       setTutorHintUnavailableMessage(

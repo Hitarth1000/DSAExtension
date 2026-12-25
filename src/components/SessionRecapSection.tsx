@@ -2,7 +2,6 @@ import type {SessionRecap} from "../types/recap-types";
 import { useEffect, useRef } from "react";
 type SessionRecapSectionProps = {
   current_tab_session_recap: SessionRecap | null | undefined;
-  is_recording_paused: boolean | undefined;
 };
 const getAttemptVerdictClassName = (verdict: string): string => {
   switch (verdict) {
@@ -16,7 +15,7 @@ const getAttemptVerdictClassName = (verdict: string): string => {
 };
 
 export default function SessionRecapSection(props : SessionRecapSectionProps): React.ReactNode {
-  const { current_tab_session_recap, is_recording_paused } = props;
+  const { current_tab_session_recap } = props;
   const attempt_timeline_ref = useRef<HTMLDivElement>(null);
   const attempt_count = current_tab_session_recap?.attempts.length ?? 0
 
@@ -32,17 +31,13 @@ export default function SessionRecapSection(props : SessionRecapSectionProps): R
     recap_content = (
           null
         ) 
-  }else if (is_recording_paused && current_tab_session_recap === null){
-    recap_content = (
-          null
-        )
   }else if(current_tab_session_recap === null){
     recap_content = (
           null
         ) 
   } else{
     recap_content = (
-          <div className="recap-content">
+          <div>
             <h2 className="recap-title">
               Session Recap
             </h2>

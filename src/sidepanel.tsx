@@ -34,7 +34,7 @@ const SidePanel = () => {
           }}
         />
       }
-      <SessionRecapSection is_recording_paused={is_recording_paused}  current_tab_session_recap={current_tab_session_recap}/>
+      <SessionRecapSection current_tab_session_recap={current_tab_session_recap}/>
     </main>
   )
 }

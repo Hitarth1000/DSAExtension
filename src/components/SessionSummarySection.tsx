@@ -1,6 +1,6 @@
 import type {SessionRecap} from "../types/recap-types";
 
-type SessionRecapSectionProps = {
+type SessionSummarySectionProps = {
   current_tab_session_recap: SessionRecap | null | undefined;
   is_recording_paused: boolean | undefined;
 };
@@ -19,30 +19,30 @@ const formatProblemTitle = (slug: string): string => {
     .join(" ");
 };
 
-export default function SessionSummarySection(props : SessionRecapSectionProps): React.JSX.Element {
+export default function SessionSummarySection(props : SessionSummarySectionProps): React.JSX.Element {
   const { current_tab_session_recap, is_recording_paused } = props;
-  let recap_content: React.ReactNode;
+  let summary_content: React.ReactNode;
 
   if(current_tab_session_recap === undefined){
-    recap_content = (
+    summary_content = (
           <p className="recap-message">
             Loading session recap...
           </p>
         ) 
   }else if (is_recording_paused && current_tab_session_recap === null){
-    recap_content = (
+    summary_content = (
           <p className="recap-message">
             Recording is paused. Resume recording to get a recap.
           </p>
         )
   }else if(current_tab_session_recap === null){
-    recap_content = (
+    summary_content = (
           <p className="recap-message">
             No LeetCode session connected. Open a LeetCode problem, or refresh this tab after reloading the extension.
           </p>
         ) 
   } else{
-    recap_content = (
+    summary_content = (
           <div className="session-summary-content">
             <div className="focused-time-ring">
               <strong>{formatFocusedTime(current_tab_session_recap.duration_ms)}</strong>
@@ -75,7 +75,7 @@ export default function SessionSummarySection(props : SessionRecapSectionProps):
   }
   return(
     <section className="session-summary-card">
-      {recap_content}
+      {summary_content}
     </section>
   )      
 }

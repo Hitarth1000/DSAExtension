@@ -24,6 +24,31 @@ const formatHintSectionLabel = (section: string): string => {
   }
 };
 
+const formatHintSectionText = (section: string, hint_text: string) => {
+  if (section !== "stuck_type") {
+    return hint_text;
+  }
+
+  switch (hint_text) {
+    case "planning":
+      return "Planning";
+    case "debugging":
+      return "Debugging";
+    case "logic":
+      return "Logic";
+    case "edge_case":
+      return "Edge case";
+    case "complexity":
+      return "Complexity";
+    case "reflection":
+      return "Reflection";
+    case "unknown":
+      return "Unknown";
+    default:
+      return hint_text;
+  }
+};
+
 export default function TutorHintSection(props: TutorHintSectionProps): React.JSX.Element {
   const {tutor_hint, tutor_hint_unavailable_message, hint_error_message ,is_hint_request_in_progress, is_cached_backend_hint_stale, onRefreshHintClick} = props;
   let hint_status_content: React.ReactNode | null = null;
@@ -74,7 +99,7 @@ export default function TutorHintSection(props: TutorHintSectionProps): React.JS
             }
           >
             <span>{formatHintSectionLabel(section)}</span>
-            <p>{hint_text}</p>
+            <p>{formatHintSectionText(section,hint_text)}</p>
           </div>
           ))}
       </div>

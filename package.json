@@ -1,7 +1,7 @@
 {
   "name": "dsa-extension",
   "version": "1.0.0",
-  "description": "",
+  "description": "Chrome extension that watches LeetCode solving process and gives targeted DSA hints.",
   "scripts": {
     "build": "esbuild src/background.ts src/content.ts src/sidepanel.tsx --bundle --outdir=dist",
     "watch": "esbuild src/background.ts src/content.ts src/sidepanel.tsx --bundle --outdir=dist --watch",

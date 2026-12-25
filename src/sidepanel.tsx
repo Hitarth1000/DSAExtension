@@ -29,6 +29,7 @@ const SidePanel = () => {
           hint_error_message={tutor_hint_state.hint_error_message}
           is_hint_request_in_progress={tutor_hint_state.is_hint_request_in_progress}
           is_cached_backend_hint_stale={tutor_hint_state.is_cached_backend_hint_stale}
+          is_current_problem_missing_backend_hint={tutor_hint_state.is_current_problem_missing_backend_hint}
           onRefreshHintClick={() => {
             void tutor_hint_state.showTutorHint();
           }}

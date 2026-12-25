@@ -6,6 +6,7 @@ type TutorHintSectionProps = {
   hint_error_message: string | null;
   is_hint_request_in_progress: boolean;
   is_cached_backend_hint_stale: boolean;
+  is_current_problem_missing_backend_hint: boolean;
   onRefreshHintClick: () => void;
 };
 
@@ -50,7 +51,7 @@ const formatHintSectionText = (section: string, hint_text: string) => {
 };
 
 export default function TutorHintSection(props: TutorHintSectionProps): React.JSX.Element {
-  const {tutor_hint, tutor_hint_unavailable_message, hint_error_message ,is_hint_request_in_progress, is_cached_backend_hint_stale, onRefreshHintClick} = props;
+  const {tutor_hint, tutor_hint_unavailable_message, hint_error_message ,is_hint_request_in_progress, is_cached_backend_hint_stale, is_current_problem_missing_backend_hint, onRefreshHintClick} = props;
   let hint_status_content: React.ReactNode | null = null;
   let hint_content: React.ReactNode | null = null;
 
@@ -62,10 +63,14 @@ export default function TutorHintSection(props: TutorHintSectionProps): React.JS
     hint_status_content = (
       <p className="hint-status">{hint_error_message}</p>
     ) 
-  }else if(is_cached_backend_hint_stale){ 
+  }else if(is_cached_backend_hint_stale || is_current_problem_missing_backend_hint){
     hint_status_content = (
       <div className="hint-status stale-status">
-        <p>New attempt recorded. This hint may be outdated.</p>
+        <p>
+          {is_cached_backend_hint_stale
+            ? "New attempt recorded. This hint may be outdated."
+            : "No tutor hint for this problem yet."}
+        </p>
         <button
           className="refresh-button"
           type="button"

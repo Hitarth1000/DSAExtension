@@ -47,8 +47,9 @@ Field rules:
 Choose stuck_type using these definitions:
 - planning: The learner has not made an attempt yet or is still forming an approach.
 - debugging: The latest attempt has a syntax, runtime, or compile error.
-- logic: The code runs but produces the wrong result because the approach or condition is wrong.
-- edge_case: The main approach works, but a boundary or special input fails.
+- logic: The code runs but produces the wrong result on ordinary cases because the core approach or condition is wrong.
+- edge_case: The main approach works on ordinary cases, but fails on a boundary or special input such as empty input, one element, duplicates, negative numbers, trailing zeros, minimum or maximum values, or the first or last position.
+If both logic and edge_case seem possible, choose edge_case when the failure is limited to a boundary or special input and the main approach is otherwise sound.
 - complexity: The approach is correct but too slow or uses too much memory.
 - reflection: The latest attempt was accepted.
 - unknown: The evidence does not fit another category.

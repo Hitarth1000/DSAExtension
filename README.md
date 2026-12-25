@@ -4,6 +4,8 @@ A Chrome extension that watches how you solve LeetCode problems and gives one ta
 
 Most AI coding tools only see the code you paste. This extension also sees code snapshots, Run and Submit attempts, verdicts, pauses, focused time, and gaps between edits. It uses that evidence to diagnose where you are stuck and suggest one next step without giving away the full solution.
 
+<img src="assets/images/side-panel.png" alt="DSA Thought Process Tutor side panel" width="360">
+
 ## Features
 
 - Records code snapshots while you solve a LeetCode problem

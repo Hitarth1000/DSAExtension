@@ -1,6 +1,7 @@
 import type { TraceEvent } from "./types/message-types";
-import type {AttemptRecap, PendingAttempt, SessionRecap} from "./types/recap-types";
+import type { AttemptRecap, PendingAttempt, SessionRecap} from "./types/recap-types";
 import { RecordingPauseInterval } from "./types/recording-types";
+
 export const getPairedAttempts = (session_events: TraceEvent[]): AttemptRecap[] => {
   let latest_code: string | null = null;
   const pending_attempts: PendingAttempt[] = [];

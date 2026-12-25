@@ -309,10 +309,30 @@ chrome.storage.onChanged.addListener((changes, area_name)=>{
   }
   const recording_paused_change = changes["recording_paused"];
   if (recording_paused_change === undefined) {
-    return null;
+    return;
   }
   recording_paused = (recording_paused_change.newValue as boolean | undefined) ?? false;
 })
+
+
+
+const cacheLiveProblemContextIfAvailable = async () => {
+    const live_problem_context = getProblemContext()
+    if(live_problem_context === null){
+      return null;
+    }else{
+      await chrome.storage.local.set({
+        [`problem_context:${live_problem_context.slug}`]: live_problem_context,
+      });
+      return live_problem_context
+    }
+}
+
+const loadCachedProblemContext = async (current_slug: string) => {
+        const cache_key = `problem_context:${current_slug}`
+        const problem_context_object = await chrome.storage.local.get<Record<string, ProblemContext>>(cache_key);
+        return problem_context_object[cache_key] ?? null;
+}
 
 chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage | GetProblemContextMessage, _sender_, sendResponse) => {
   if(request.type === "GET_CURRENT_TAB_IDENTITY"){
@@ -322,13 +342,33 @@ chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage | Ge
       session_id: getSessionId(slug)
     }
     sendResponse(current_tab_identity)
+    void loadRecordingPausedState().then(async () => {
+      if (recording_paused) {
+        return;
+      }
+      await cacheLiveProblemContextIfAvailable();
+    });
+   
   }else if(request.type === "GET_PROBLEM_CONTEXT"){
-    if(recording_paused){
-      sendResponse(null);
-    }else{
-      sendResponse(getProblemContext());
-    }
-  }else{
+      void loadRecordingPausedState().then(async () => {
+        if (recording_paused) {
+          sendResponse(null);
+          return;
+        }
+
+        const current_slug = getSlugFromPath(window.location.pathname);
+        const live_problem_context = await cacheLiveProblemContextIfAvailable();
+
+        if (live_problem_context !== null) {
+          sendResponse(live_problem_context);
+          return;
+        }
+
+        const cached_problem_context = await loadCachedProblemContext(current_slug);
+        sendResponse(cached_problem_context);
+      });
+      return true;
+    }else {
     sendResponse(null)
   }
 })

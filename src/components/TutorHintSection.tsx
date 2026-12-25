@@ -24,66 +24,72 @@ const formatHintSectionLabel = (section: string): string => {
   }
 };
 
-export default function TutorHintSection(props: TutorHintSectionProps): React.JSX.Element{
+export default function TutorHintSection(props: TutorHintSectionProps): React.JSX.Element {
+  const {tutor_hint, tutor_hint_unavailable_message, hint_error_message ,is_hint_request_in_progress, is_cached_backend_hint_stale, onRefreshHintClick} = props;
+  let hint_status_content: React.ReactNode | null = null;
+  let hint_content: React.ReactNode | null = null;
+
+  if(is_hint_request_in_progress){ 
+    hint_status_content = (
+      <p className="hint-status">Generating hint...</p>
+    ) 
+  }else if(hint_error_message !== null){ 
+    hint_status_content = (
+      <p className="hint-status">{hint_error_message}</p>
+    ) 
+  }else if(is_cached_backend_hint_stale){ 
+    hint_status_content = (
+      <div className="hint-status stale-status">
+        <p>New attempt recorded. This hint may be outdated.</p>
+        <button
+          className="refresh-button"
+          type="button"
+          aria-label="Refresh hint"
+          title="Refresh hint"
+          disabled={is_hint_request_in_progress}
+          onClick={onRefreshHintClick}
+        >
+          ↻
+        </button>
+      </div>
+    ) 
+  }
+     
+  if(tutor_hint_unavailable_message !== null){ 
+    hint_content = (
+      <p className="hint-message">
+        {tutor_hint_unavailable_message}
+      </p>
+    ) 
+  }else if(tutor_hint !== null){ 
+    hint_content = (
+      <div className="hint-sections">
+        {Object.entries(tutor_hint).map(([section, hint_text]) => (
+          <div
+            key={section}
+            className={
+              section === "next_step"
+                ? "hint-section next-step-section"
+                : "hint-section"
+            }
+          >
+            <span>{formatHintSectionLabel(section)}</span>
+            <p>{hint_text}</p>
+          </div>
+          ))}
+      </div>
+    )   
+  }
+
   return(
     <section className="hint-card">
-      {props.is_hint_request_in_progress ? 
-        (
-          <p className="hint-status">Generating hint...</p>
-        ) 
-      : props.hint_error_message !== null ? 
-        (
-          <p className="hint-status">{props.hint_error_message}</p>
-        ) 
-      : props.is_cached_backend_hint_stale ? 
-        (
-          <div className="hint-status stale-status">
-            <p>New attempt recorded. This hint may be outdated.</p>
-            <button
-              className="refresh-button"
-              type="button"
-              aria-label="Refresh hint"
-              title="Refresh hint"
-              disabled={props.is_hint_request_in_progress}
-              onClick={props.onRefreshHintClick}
-            >
-              ↻
-            </button>
-          </div>
-        ) 
-      : 
-        null
-      }
-      <h2 className="hint-title">
-        Tutor hint
-      </h2>
-      {props.tutor_hint_unavailable_message !== null ? 
-        (
-          <p className="hint-message">
-            {props.tutor_hint_unavailable_message}
-          </p>
-        ) 
-      : props.tutor_hint !== null ? 
-        (
-          <div className="hint-sections">
-            {Object.entries(props.tutor_hint).map(([section, hint_text]) => (
-              <div
-                key={section}
-                className={
-                  section === "next_step"
-                    ? "hint-section next-step-section"
-                    : "hint-section"
-                }
-              >
-                <span>{formatHintSectionLabel(section)}</span>
-                <p>{hint_text}</p>
-              </div>
-              ))}
-          </div>
-        )   
-      : 
-        null
-      }
+      <div className="hint-header">
+        <h2 className="hint-title">
+          Tutor hint
+        </h2>
+        {hint_status_content}  
+      </div>
+      {hint_content}
     </section>
   )      
 }

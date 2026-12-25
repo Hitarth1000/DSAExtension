@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import SessionSummarySection from "./components/SessionSummarySection"
 import SessionRecapSection from "./components/SessionRecapSection"
 import TutorHintSection from "./components/TutorHintSection"
 import SidePanelControls from "./components/SidePanelControls"
@@ -8,15 +9,13 @@ import useRecordingPaused from "./hooks/useRecordingPaused";
 
 const SidePanel = () => {
   const {is_recording_paused , toggleRecordingPausedState} = useRecordingPaused()
-  const {current_tab_session_recap, refreshCurrentTabSessionRecap} = useCurrentTabSessionRecap()
+  const current_tab_session_recap = useCurrentTabSessionRecap()
   const tutor_hint_state = useTutorHint(current_tab_session_recap, is_recording_paused);
   
  
   return(
     <main className="side-panel">
-      <h1 className="app-title">
-        DSA Tutor
-      </h1>
+      <SessionSummarySection is_recording_paused={is_recording_paused}  current_tab_session_recap={current_tab_session_recap}/>
       <SidePanelControls 
         is_hint_visible={tutor_hint_state.is_hint_visible}
         is_recording_paused={is_recording_paused}

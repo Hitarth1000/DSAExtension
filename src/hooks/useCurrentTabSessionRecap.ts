@@ -4,6 +4,7 @@ import type { SessionRecap } from "../types/recap-types";
 
 export default function useCurrentTabSessionRecap() {
   //States
+  //undefined means we are still loading recap, null means recap cannot be loaded since a leetcode problem is not connected to.
   const [ current_tab_session_recap, setCurrentTabSessionRecap] = useState<SessionRecap | null | undefined>(undefined);
 
   //Functioins
@@ -19,6 +20,7 @@ export default function useCurrentTabSessionRecap() {
 
     setCurrentTabSessionRecap(loaded_recap);
   };
+
   const handleStorageChanged = (changes: Record<string, chrome.storage.StorageChange>, area_name: string) => {
     if(area_name !== "local"){
       return;
@@ -30,6 +32,7 @@ export default function useCurrentTabSessionRecap() {
       void refreshCurrentTabSessionRecap();
     }
   };
+
   const handleTabActivated = () => {
     void refreshCurrentTabSessionRecap();
   };
@@ -46,7 +49,7 @@ export default function useCurrentTabSessionRecap() {
     }
   }, []);
 
-  return ({
-    current_tab_session_recap, refreshCurrentTabSessionRecap
-  })
+  return (
+    current_tab_session_recap
+  )
 }

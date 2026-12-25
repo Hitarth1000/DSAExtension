@@ -3,20 +3,22 @@ import { useState, useRef, useEffect } from "react";
 import type {SessionRecap} from "../types/recap-types";
 import type { TutorHint } from "../types/tutor-types";
 import { getFakeTutorHint, buildTutorRequest, getBackendTutorHint } from "../tutor";
-import { getCurrentTabIdentity, getProblemContextFromCurrentTab } from "../sidepanel-helpers"
+import { getProblemContextFromCurrentTab } from "../sidepanel-helpers"
 
-export default function useTutorHint( current_tab_session_recap: SessionRecap | null | undefined, is_recording_paused: boolean|null) {
-  //State and Ref
+export default function useTutorHint( current_tab_session_recap: SessionRecap | null | undefined, is_recording_paused: boolean | undefined) {
+  //State
   const [is_hint_visible, setIsHintVisible] = useState<boolean>(false);
-  const [is_hint_request_in_progress, setIsHintRequestInProgress] = useState(false);
+  const [is_hint_request_in_progress, setIsHintRequestInProgress] = useState<boolean>(false);
   const [tutor_hint, setTutorHint] = useState<TutorHint | null>(null)
   const [tutor_hint_unavailable_message, setTutorHintUnavailableMessage] = useState<string | null>(null);
   const [hint_error_message, setHintErrorMessage] = useState<string | null>(null);
   const [cached_backend_hint, setCachedBackendHint] = useState<TutorHint | null>(null);
   const [cached_backend_hint_slug, setCachedBackendHintSlug] = useState<string | null>(null);
-  const [cached_backend_hint_attempt_count, setCachedBackendHintAttemptCount] = useState<number | null>(null);
-  const latest_manual_hint_request_id_ref = useRef(0);
-  const current_tab_session_recap_ref = useRef<SessionRecap | null | undefined>(null)
+  const [attempt_count_when_cached_backend_hint_was_generated, setAttemptCountWhenCachedBackendHintWasGenerated] = useState<number | null>(null);
+
+  //Ref
+  const latest_manual_hint_request_id_ref = useRef<number>(0);
+  const current_tab_session_recap_ref = useRef<SessionRecap | null | undefined>(undefined)
 
   //Derived values
   const is_cached_backend_hint_stale: boolean = (
@@ -25,8 +27,8 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
     current_tab_session_recap !== undefined &&
     current_tab_session_recap !== null &&
     cached_backend_hint_slug === current_tab_session_recap.slug &&
-    cached_backend_hint_attempt_count !== null &&
-    current_tab_session_recap.attempts.length > cached_backend_hint_attempt_count
+    attempt_count_when_cached_backend_hint_was_generated !== null &&
+    current_tab_session_recap.attempts.length > attempt_count_when_cached_backend_hint_was_generated
   );
 
   //Function
@@ -42,21 +44,23 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
     if (is_hint_request_in_progress) {
       return;
     }
+
     latest_manual_hint_request_id_ref.current += 1;
     const hint_request_id = latest_manual_hint_request_id_ref.current;
     setIsHintVisible(true);
-    if (current_tab_session_recap === undefined) {
-      setTutorHint(null);
-      setHintErrorMessage(null)
-      setTutorHintUnavailableMessage("Loading session recap.");
-      return;
-    }
+
     if(is_recording_paused){
       setTutorHint(null);
       setHintErrorMessage(null)
       setTutorHintUnavailableMessage(
         "Recording is paused. Resume recording to get a hint."
       );
+      return;
+    }
+    if (current_tab_session_recap === undefined) {
+      setTutorHint(null);
+      setHintErrorMessage(null)
+      setTutorHintUnavailableMessage("Loading session recap.");
       return;
     }
     if (current_tab_session_recap === null) {
@@ -67,13 +71,13 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
       );
       return;
     }
-    
+    const recap_at_request = current_tab_session_recap;
     setIsHintRequestInProgress(true)
     setHintErrorMessage(null);
     setTutorHintUnavailableMessage(null);
     if (
       cached_backend_hint !== null &&
-      cached_backend_hint_slug === current_tab_session_recap.slug
+      cached_backend_hint_slug === recap_at_request.slug
     ) {
       setTutorHint(cached_backend_hint);
     } else {
@@ -87,14 +91,14 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
     if(problem_context === null){
       setTutorHint(null);
       setIsHintRequestInProgress(false)
-      setTutorHintUnavailableMessage("Cannot identify leetcode question");
+      setTutorHintUnavailableMessage("Cannot identify leetcode question.");
       return;
     }
-    const tutor_request = buildTutorRequest(problem_context, current_tab_session_recap)
+    const tutor_request = buildTutorRequest(problem_context, recap_at_request)
     if(tutor_request === null){
       setTutorHint(null);
       setIsHintRequestInProgress(false)
-      setTutorHintUnavailableMessage("Cannot build tutor reuest");
+      setTutorHintUnavailableMessage("Cannot build tutor request.");
       return;
     }
     const backend_tutor_hint = await getBackendTutorHint(tutor_request);
@@ -104,42 +108,28 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
     setIsHintRequestInProgress(false)
     const latest_recap = current_tab_session_recap_ref.current
     if(backend_tutor_hint !== null){
-      setHintErrorMessage(null)
       setCachedBackendHint(backend_tutor_hint)
-      setCachedBackendHintSlug(current_tab_session_recap.slug)
-      setCachedBackendHintAttemptCount(current_tab_session_recap.attempts.length)
-      
-      if(latest_recap && current_tab_session_recap.slug !== latest_recap.slug){
-        setTutorHint(getFakeTutorHint(latest_recap));
-        setTutorHintUnavailableMessage(null)
-      }else if(latest_recap === null){
-        setTutorHintUnavailableMessage( "No LeetCode session connected. Open a LeetCode problem, or refresh this tab after reloading the extension.",);
-        setTutorHint(null)
-      }else if(latest_recap === undefined){
-        setTutorHintUnavailableMessage("Loading session recap.");
-        setTutorHint(null)
-      }else{
+      setCachedBackendHintSlug(recap_at_request.slug)
+      setAttemptCountWhenCachedBackendHintWasGenerated(recap_at_request.attempts.length)
+    }
+    
+    setHintErrorMessage(null)
+    if(latest_recap === undefined){
+      setTutorHintUnavailableMessage("Loading session recap.");
+      setTutorHint(null)
+    }else if(latest_recap === null){
+      setTutorHintUnavailableMessage( "No LeetCode session connected. Open a LeetCode problem, or refresh this tab after reloading the extension.",);
+      setTutorHint(null)
+    }else if(recap_at_request.slug !== latest_recap.slug){
+      setTutorHint(getFakeTutorHint(latest_recap));
+      setTutorHintUnavailableMessage(null)
+    }else if(backend_tutor_hint !== null){
       setTutorHint(backend_tutor_hint)
       setTutorHintUnavailableMessage(null)
-      }
     }else{
-      if(latest_recap && current_tab_session_recap.slug !== latest_recap.slug){
-        setHintErrorMessage(null)
-        setTutorHint(getFakeTutorHint(latest_recap));
-        setTutorHintUnavailableMessage(null)
-      }else if(latest_recap === null){
-        setHintErrorMessage(null)
-        setTutorHintUnavailableMessage( "No LeetCode session connected. Open a LeetCode problem, or refresh this tab after reloading the extension.",);
-        setTutorHint(null)
-      }else if(latest_recap === undefined){
-        setHintErrorMessage(null)
-        setTutorHintUnavailableMessage("Loading session recap.");
-        setTutorHint(null)
-      }else{
-        setHintErrorMessage("An error occurred. Please try again.")
-        setTutorHint(getFakeTutorHint(latest_recap))
-        setTutorHintUnavailableMessage(null)
-      }
+      setHintErrorMessage("An error occurred. Please try again.")
+      setTutorHint(getFakeTutorHint(latest_recap))
+      setTutorHintUnavailableMessage(null)
     }
   }
 
@@ -151,6 +141,7 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
     }
   }
 
+  //Updates current_tab_session_recap to most recent recap
   useEffect(() => {
     current_tab_session_recap_ref.current = current_tab_session_recap
   }, [current_tab_session_recap]);
@@ -159,32 +150,25 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
     if (!is_hint_visible || is_hint_request_in_progress) {
       return;
     }
+    setTutorHint(null);
+    setHintErrorMessage(null)
 
     if (current_tab_session_recap === undefined) {
-      setTutorHint(null);
       setTutorHintUnavailableMessage("Loading session recap.");
       return;
     }
     if(is_recording_paused && current_tab_session_recap === null){
-      setTutorHint(null);
-      setHintErrorMessage(null)
-      setTutorHintUnavailableMessage(
-        "Recording is paused. Resume recording to get a hint."
-      );
+      setTutorHintUnavailableMessage("Recording is paused. Resume recording to get a hint.");
       return;
     }
-
     if (current_tab_session_recap === null) {
-      setTutorHint(null);
       setTutorHintUnavailableMessage(
-        "No LeetCode session connected. Open a LeetCode problem, or refresh this tab after reloading the extension.",
+        "No LeetCode session connected. Open a LeetCode problem, or refresh this tab after reloading the extension."
       );
       return;
     }
 
     setTutorHintUnavailableMessage(null);
-    setHintErrorMessage(null);
-    current_tab_session_recap_ref.current = current_tab_session_recap
     if (
       cached_backend_hint !== null &&
       cached_backend_hint_slug === current_tab_session_recap.slug

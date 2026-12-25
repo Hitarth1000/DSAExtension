@@ -91,7 +91,7 @@ export default function useTutorHint( current_tab_session_recap: SessionRecap | 
     if(problem_context === null){
       setTutorHint(null);
       setIsHintRequestInProgress(false)
-      setTutorHintUnavailableMessage("Cannot identify leetcode question.");
+      setTutorHintUnavailableMessage("Open the Description tab once, then click Get hint again.");
       return;
     }
     const tutor_request = buildTutorRequest(problem_context, recap_at_request)

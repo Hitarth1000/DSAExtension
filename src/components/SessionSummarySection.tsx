@@ -1,23 +1,12 @@
 import type {SessionRecap} from "../types/recap-types";
+import {formatFocusedTime, formatProblemTitle} from "../sidepanel-helpers" 
 
 type SessionSummarySectionProps = {
   current_tab_session_recap: SessionRecap | null | undefined;
   is_recording_paused: boolean | undefined;
 };
 
-const formatFocusedTime = (duration_ms: number) => {
-  const duration_in_seconds = Math.floor(duration_ms/1000);
-  const duration_minutes = Math.floor(duration_in_seconds/60);
-  const duration_seconds = String(Math.floor(duration_in_seconds%60));
-  return `${duration_minutes}:${duration_seconds.padStart(2,"0")}`
-}
 
-const formatProblemTitle = (slug: string): string => {
-  return slug
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-};
 
 export default function SessionSummarySection(props : SessionSummarySectionProps): React.JSX.Element {
   const { current_tab_session_recap, is_recording_paused } = props;
@@ -29,7 +18,7 @@ export default function SessionSummarySection(props : SessionSummarySectionProps
             Loading session recap...
           </p>
         ) 
-  }else if (is_recording_paused && current_tab_session_recap === null){
+  }else if(is_recording_paused && current_tab_session_recap === null){
     summary_content = (
           <p className="recap-message">
             Recording is paused. Resume recording to get a recap.

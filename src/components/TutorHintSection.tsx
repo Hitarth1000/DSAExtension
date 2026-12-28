@@ -1,4 +1,5 @@
 import type { TutorHint } from "../types/tutor-types";
+import {formatHintSectionLabel, formatHintSectionText} from "../sidepanel-helpers" 
 
 type TutorHintSectionProps = {
   tutor_hint: TutorHint | null;
@@ -8,46 +9,6 @@ type TutorHintSectionProps = {
   is_cached_backend_hint_stale: boolean;
   is_current_problem_missing_backend_hint: boolean;
   onRefreshHintClick: () => void;
-};
-
-const formatHintSectionLabel = (section: string): string => {
-  switch (section) {
-    case "stuck_type":
-      return "Diagnosis";
-    case "observation":
-      return "What I noticed";
-    case "hint":
-      return "Hint";
-    case "next_step":
-      return "Next step";
-    default:
-      return section;
-  }
-};
-
-const formatHintSectionText = (section: string, hint_text: string) => {
-  if (section !== "stuck_type") {
-    return hint_text;
-  }
-
-  switch (hint_text) {
-    case "planning":
-      return "Planning";
-    case "debugging":
-      return "Debugging";
-    case "logic":
-      return "Logic";
-    case "edge_case":
-      return "Edge case";
-    case "complexity":
-      return "Complexity";
-    case "reflection":
-      return "Reflection";
-    case "unknown":
-      return "Unknown";
-    default:
-      return hint_text;
-  }
 };
 
 export default function TutorHintSection(props: TutorHintSectionProps): React.JSX.Element {

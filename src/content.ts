@@ -28,13 +28,21 @@ const tryStartCodeWatcher = (editor_observer? : MutationObserver) => {
 }
 
 const getCodeFromLinesElement = (lines_element: Element) => {
-  const lines = Array.from(lines_element.querySelectorAll(".view-line")).map((line) => {
-    // Monaco uses non-breaking spaces for indentation.
-    return line.textContent?.replaceAll("\u00A0", " ") ?? ""}
-  );
-  const code = lines.join("\n");
-  return code;
-}
+  const editor_element = lines_element.closest(".monaco-editor");
+  const editor_textarea = editor_element?.querySelector<HTMLTextAreaElement>("textarea.inputarea");
+
+  if (editor_textarea && editor_textarea.value.trim() !== "") {
+    return editor_textarea.value;
+  }
+
+  const lines = Array.from(lines_element.querySelectorAll<HTMLElement>(".view-line")).sort((first_line, second_line) => {
+    return parseFloat(first_line.style.top) - parseFloat(second_line.style.top);
+  }).map((line) => {
+      // Monaco uses non-breaking spaces for indentation.
+      return line.textContent?.replaceAll("\u00A0", " ") ?? "";
+    });
+  return lines.join("\n");
+};
 
 const trySendTraceEventToBackground = (message: TraceEvent): boolean => {
   //gaurds against content scripts that were orphaned but still exist in memory
@@ -275,6 +283,24 @@ const loadRecordingPausedState = async () => {
   recording_paused = recording_state_object["recording_paused"] ?? false;
 };
 
+const cacheLiveProblemContextIfAvailable = async () => {
+    const live_problem_context = getProblemContext()
+    if(live_problem_context === null){
+      return null;
+    }else{
+      await chrome.storage.local.set({
+        [`problem_context:${live_problem_context.slug}`]: live_problem_context,
+      });
+      return live_problem_context
+    }
+}
+
+const loadCachedProblemContext = async (current_slug: string) => {
+        const cache_key = `problem_context:${current_slug}`
+        const problem_context_object = await chrome.storage.local.get<Record<string, ProblemContext>>(cache_key);
+        return problem_context_object[cache_key] ?? null;
+}
+
 const verdict_observer = new MutationObserver(() => {
   checkPendingVerdict()
 })
@@ -314,26 +340,6 @@ chrome.storage.onChanged.addListener((changes, area_name)=>{
   recording_paused = (recording_paused_change.newValue as boolean | undefined) ?? false;
 })
 
-
-
-const cacheLiveProblemContextIfAvailable = async () => {
-    const live_problem_context = getProblemContext()
-    if(live_problem_context === null){
-      return null;
-    }else{
-      await chrome.storage.local.set({
-        [`problem_context:${live_problem_context.slug}`]: live_problem_context,
-      });
-      return live_problem_context
-    }
-}
-
-const loadCachedProblemContext = async (current_slug: string) => {
-        const cache_key = `problem_context:${current_slug}`
-        const problem_context_object = await chrome.storage.local.get<Record<string, ProblemContext>>(cache_key);
-        return problem_context_object[cache_key] ?? null;
-}
-
 chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage | GetProblemContextMessage, _sender_, sendResponse) => {
   if(request.type === "GET_CURRENT_TAB_IDENTITY"){
     const slug = getSlugFromPath(window.location.pathname)
@@ -350,25 +356,25 @@ chrome.runtime.onMessage.addListener((request: GetCurrentTabIdentityMessage | Ge
     });
    
   }else if(request.type === "GET_PROBLEM_CONTEXT"){
-      void loadRecordingPausedState().then(async () => {
-        if (recording_paused) {
-          sendResponse(null);
-          return;
-        }
+    void loadRecordingPausedState().then(async () => {
+      if (recording_paused) {
+        sendResponse(null);
+        return;
+      }
 
-        const current_slug = getSlugFromPath(window.location.pathname);
-        const live_problem_context = await cacheLiveProblemContextIfAvailable();
+      const current_slug = getSlugFromPath(window.location.pathname);
+      const live_problem_context = await cacheLiveProblemContextIfAvailable();
 
-        if (live_problem_context !== null) {
-          sendResponse(live_problem_context);
-          return;
-        }
+      if (live_problem_context !== null) {
+        sendResponse(live_problem_context);
+        return;
+      }
 
-        const cached_problem_context = await loadCachedProblemContext(current_slug);
-        sendResponse(cached_problem_context);
-      });
+      const cached_problem_context = await loadCachedProblemContext(current_slug);
+      sendResponse(cached_problem_context);
+    });
       return true;
-    }else {
+  }else{
     sendResponse(null)
   }
 })

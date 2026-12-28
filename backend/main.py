@@ -10,6 +10,8 @@ load_dotenv(Path(__file__).with_name(".env"))
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_MODEL = os.getenv("GROQ_MODEL")
 GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+#How the model will return the output
 TUTOR_HINT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -34,9 +36,11 @@ TUTOR_HINT_SCHEMA = {
     ],
     "additionalProperties": False,
 }
+
+#What it will be prompted at the start and will answer under this context
 TUTOR_SYSTEM_PROMPT = """
 You are a DSA tutor watching a learner solve one LeetCode problem.
-Use only the problem, current code, attempts, verdicts, timing, and edit history evidence provided.
+Use only the problem, current code, attempts, verdicts, timing, and edit history evidence provided. 
 Diagnose the learner's current stuck point and help them take the next step themselves.
 
 Field rules:
@@ -53,17 +57,28 @@ If both logic and edge_case seem possible, choose edge_case when the failure is 
 - complexity: The approach is correct but too slow or uses too much memory.
 - reflection: The latest attempt was accepted.
 - unknown: The evidence does not fit another category.
-Prioritize the latest attempt and its judged code. Observation must explain the cause of the latest verdict before mentioning older attempts or other bugs. Use older attempts only as supporting context.
 
-If the latest verdict is Time Limit Exceeded or Memory Limit Exceeded, stuck_type must be complexity. Identify the repeated work, non-terminating loop, or memory growth causing that verdict.
-Make next_step possible with the learner's current code. If the code is incomplete or cannot run, ask them to trace an example manually or answer a focused question instead of telling them to run it or add print statements.
-Stay within the learner's current approach when it can plausibly solve the problem. Do not mention an alternative algorithm, alternative data structure, complement lookup, stored lookup table, or optimization unless evidence shows the current approach cannot work, has failed for complexity, or the learner has already solved the problem. The hint and next_step must refer to the approach already visible in the learner's code.
-next_step must be a manual trace, a comparison, a test, or a focused question. Never tell the learner what code to add, change, store, check, or return. Do not begin next_step with Add, Write, Change, Store, Check, or Return.
-Do not give a full solution or complete algorithm.
-Do not repeat the same idea across fields.
-Do not claim evidence that is not provided.
-For a syntax error, identify the kind and location of the problem without providing corrected code.
-Keep observation, hint, and next_step to one or two short sentences each.
+Evidence rules:
+- Prioritize latest attempt and its judged code.
+- Observation must explain cause of latest verdict before mentioning older attempts or other bugs.
+- Use older attempts only as supporting context.
+- Do not claim evidence that is not provided.
+- For Time Limit Exceeded or Memory Limit Exceeded, identify repeated work, non-terminating loop, or memory growth causing verdict.
+- For syntax error, identify kind and location without corrected code.
+
+Approach rules:
+- Stay within learner's current approach when it can plausibly solve problem.
+- Do not mention alternative algorithm, alternative data structure, complement lookup, stored lookup table, or optimization unless evidence shows current approach cannot work, has failed for complexity, or learner already solved problem.
+- Hint and next_step must refer to approach already visible in learner's code.
+
+Output rules:
+- next_step must be manual trace, comparison, test, or focused question.
+- Make next_step possible with current code. If code is incomplete or cannot run, use manual trace or focused question instead of telling learner to run it or add print statements.
+- Never tell learner what code to add, change, store, check, or return.
+- Do not begin next_step with Add, Write, Change, Store, Check, or Return.
+- Do not give full solution or complete algorithm.
+- Do not repeat same idea across fields.
+- Keep observation, hint, and next_step to one or two short sentences each.
 """.strip()
 
 
@@ -141,6 +156,11 @@ async def getGroqTutorHint(tutor_request: TutorRequest) -> TutorHint:
             detail="Groq is not configured.",
         )
 
+    headers = {
+        "Authorization": f"Bearer {GROQ_API_KEY}",
+        "Content-Type": "application/json",
+    }
+
     payload = {
         "model": GROQ_MODEL,
         "messages": [
@@ -155,15 +175,10 @@ async def getGroqTutorHint(tutor_request: TutorRequest) -> TutorHint:
                 "schema": TUTOR_HINT_SCHEMA,
             },
         },
-        "temperature": 0.2,
-        "reasoning_effort": "low",
+        "temperature": 0.2, # How random our responses will be
+        "reasoning_effort": "medium",
         "max_completion_tokens": 500,
-    }
-
-    headers = {
-        "Authorization": f"Bearer {GROQ_API_KEY}",
-        "Content-Type": "application/json",
-    }
+    }    
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -188,7 +203,7 @@ async def getGroqTutorHint(tutor_request: TutorRequest) -> TutorHint:
         response_data = response.json()
         content = response_data["choices"][0]["message"]["content"]
         hint_data = json.loads(content)
-        return TutorHint.model_validate(hint_data)
+        return TutorHint.model_validate(hint_data) # returns hint_data or throws error
     except (
         KeyError,
         IndexError,
@@ -203,10 +218,12 @@ async def getGroqTutorHint(tutor_request: TutorRequest) -> TutorHint:
 
 
 app = FastAPI()
+#made initially to check if backend was working
 @app.get("/health")
 def health():
   return {"status" : "ok"}
 
+#response_model=TutorHint ensures that our returned object looks like TutorHint
 @app.post("/hint", response_model=TutorHint)
 async def create_tutor_hint(tutor_request: TutorRequest) -> TutorHint:
     return await getGroqTutorHint(tutor_request)

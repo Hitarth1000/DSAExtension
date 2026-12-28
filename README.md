@@ -153,6 +153,18 @@ backend/
 - Stores one cached backend hint at a time
 - Does not yet remember learner patterns across problems
 - Not intended for contests or proctored assessments
+- Chrome local storage grows over time and should be cleared occasionally
+
+### Clearing stored data
+
+The extension stores traces, cached problem context, pause state, and pause intervals in Chrome local storage. To clear this data, open `chrome://extensions`, open the extension service worker console, and run:
+
+```js
+await chrome.storage.local.clear()
+await chrome.storage.local.get(null)
+```
+
+The second command should return `{}`
 
 ## Roadmap
 

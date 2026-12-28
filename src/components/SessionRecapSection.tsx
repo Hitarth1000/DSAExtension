@@ -1,23 +1,16 @@
 import type {SessionRecap} from "../types/recap-types";
 import { useEffect, useRef } from "react";
+import { getAttemptVerdictClassName } from "../sidepanel-helpers"
+
 type SessionRecapSectionProps = {
   current_tab_session_recap: SessionRecap | null | undefined;
-};
-const getAttemptVerdictClassName = (verdict: string): string => {
-  switch (verdict) {
-    case "Accepted":
-      return "attempt-correct";
-    case "Wrong Answer":
-      return "attempt-wrong";
-    default:
-      return "attempt-other";
-  }
 };
 
 export default function SessionRecapSection(props : SessionRecapSectionProps): React.ReactNode {
   const { current_tab_session_recap } = props;
   const attempt_timeline_ref = useRef<HTMLDivElement>(null);
   const attempt_count = current_tab_session_recap?.attempts.length ?? 0
+  let recap_content: React.ReactNode;
 
   useEffect(()=>{
     const timeline_div = attempt_timeline_ref.current
@@ -26,7 +19,6 @@ export default function SessionRecapSection(props : SessionRecapSectionProps): R
     }
   },[attempt_count])
 
-  let recap_content: React.ReactNode;
   if(current_tab_session_recap === undefined){
     recap_content = (
           null
